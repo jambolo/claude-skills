@@ -1,6 +1,6 @@
 {
   "manifestVersion": 2,
-  "updated": "2026-12-10",
+  "updated": "2026-11-10",
   "skillInstallRoot": "~/.claude/skills",
   "agentInstallRoot": "~/.claude/agents",
   "entries": [
@@ -10,6 +10,13 @@
       "kind": "skill",
       "path": "advent-of-code/advent-of-code",
       "family": "advent-of-code"
+    },
+    {
+      "name": "treasury-prices",
+      "version": "1.0.1",
+      "kind": "skill",
+      "path": "finance/treasury-prices",
+      "family": "finance"
     },
     {
       "name": "new-cpp-project",
@@ -115,13 +122,6 @@
       "kind": "skill",
       "path": "skill-management/skill-version-check",
       "family": "skill-management"
-    }
-  ],
-  "removed": [
-    {
-      "name": "treasury-prices",
-      "kind": "skill",
-      "removed": "2026-12-10"
     }
   ]
 }
