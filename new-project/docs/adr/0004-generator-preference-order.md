@@ -29,7 +29,7 @@ For each artifact a scaffolder prefers, in order: the language's own generator; 
 ## Consequences
 
 - Scaffolds track upstream defaults over time instead of the skill's authoring date; the skill text describes deltas from defaults, not full files.
-- `reference/mit-license.txt` is retained per skill as the npx-unavailable fallback only; `new-cpp-project` dropped its copy in e5badcf and the Julia skill gained one in ba697a6 for its partial-setup path.
+- `reference/mit-license.txt` is retained per skill as the npx-unavailable fallback only; `new-cpp-project` dropped its copy in e5badcf (while its SKILL.md still named it as the fallback) and had it restored on 2026-12-10; the Julia skill gained one in ba697a6 for its partial-setup path.
 - Every generator step needs a stated fallback and a verification step (the copyright line check exists because `npx license` reads npm config, not git config).
 - Non-Node scaffolds depend on `npx` (Node) for `.gitignore` and `LICENSE`; the root `CLAUDE.md` lists `npm`/`npx` among the required tooling for that reason.
 - Disabled generator plugins are an explicit list in the command (Julia `!Readme, !GitHubActions, …`) so the skill's own README and CI win over the generator's.

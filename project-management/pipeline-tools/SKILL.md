@@ -1,6 +1,6 @@
 ---
 name: pipeline-tools
-version: 1.5.0
+version: 1.5.1
 description: >
   Scripts, benchmark fixtures, and the headless benchmark harness for the
   project-management pipeline (planner → decomposer → supervisor → worker). The

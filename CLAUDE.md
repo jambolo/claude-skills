@@ -30,7 +30,7 @@ Do not just delete the leaf. In the same commit, drop its manifest entry and add
 
 ## Skill families
 
-Each category folder has its own `CLAUDE.md` with the family detail; it loads when you work under that folder.
+Each category folder has its own `CLAUDE.md` with the family's editing rules; it loads when you work under that folder. Each family's design is in its `docs/design.md` (decisions in `docs/adr/`). The root `README.md` only summarizes the skills and agents and links to those design docs — put skill detail in the design doc, not the README.
 
 ## Validating a change
 

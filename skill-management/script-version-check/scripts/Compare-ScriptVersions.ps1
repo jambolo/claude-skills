@@ -62,7 +62,7 @@ function Get-HeaderVersion {
     if (-not (Test-Path -LiteralPath $Path)) { return $null }
     $lines = @(Get-Content -LiteralPath $Path -TotalCount 15)
     foreach ($line in $lines) {
-        if ($line -match '^#\s*[Vv]ersion:\s*(.+?)\s*$') { return $matches[1] }
+        if ($line -match '(?i)^#\s*version:\s*(.+?)\s*$') { return $matches[1] }
     }
     return $null
 }

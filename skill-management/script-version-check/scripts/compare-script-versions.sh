@@ -79,8 +79,8 @@ header_version() {
         {
             line = $0
             sub(/\r$/, "", line)
-            if (line !~ /^#[[:space:]]*[Vv]ersion:/) next
-            sub(/^#[[:space:]]*[Vv]ersion:[[:space:]]*/, "", line)
+            if (tolower(line) !~ /^#[[:space:]]*version:/) next
+            sub(/^#[[:space:]]*[^:]*:[[:space:]]*/, "", line)
             sub(/[[:space:]]+$/, "", line)
             if (line == "") next
             print line

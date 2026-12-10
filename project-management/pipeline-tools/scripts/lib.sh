@@ -85,7 +85,7 @@ override_agent() {
 extract_run() {
     local f="$1"
     if command -v jq >/dev/null 2>&1; then
-        jq -r '[(.total_cost_usd // ""), (.duration_ms // ""), (.num_turns // ""), (.is_error // ""),
+        jq -r '[(.total_cost_usd // ""), (.duration_ms // ""), (.num_turns // ""), (if .is_error == null then "" else .is_error end),
                 ((.result // "") | split("\n") | map(select(length > 0)) | last // ""),
                 ((.modelUsage // {}) | to_entries
                   | map("\(.key):in=\(.value.inputTokens // 0),cr=\(.value.cacheReadInputTokens // 0),out=\(.value.outputTokens // 0),cost=\(.value.costUSD // 0)")

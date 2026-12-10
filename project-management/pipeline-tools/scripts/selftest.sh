@@ -379,9 +379,8 @@ printf -- '- id: 9c\n- actions: |\n    none\n' >"$ap/none.md"
 expect_exit "step-apply exits 2 without an apply block" 2 bash "$here/step-apply.sh" --worktree "$ap" --step "$ap/none.md"
 
 echo "== phase-ready"
-reg5="$tmp/reg5"; mkreg "$reg5"
-printf -- '- bootstrap: none\n' | bash "$here/steps-register.sh" --repo "$reg5" --plan smoke --phase 1 --ledger docs/smoke-ledger.md --notes - 1a 1b >/dev/null
-bash "$here/steps-register.sh" --repo "$reg5" --plan smoke --phase 2 --ledger docs/smoke-ledger.md 2a 2b >/dev/null
+reg5="$tmp/reg5"; bash "$here/make-fixture.sh" "$reg5" >/dev/null
+sed -i 's/^## Revisions$/### Phase 1 notes\n- bootstrap: none\n\n### Phase 2 notes\n- 2a after 1a, 1b\n\n## Revisions/' "$reg5/docs/smoke-ledger.md"
 pr() { bash "$here/phase-ready.sh" --repo "$reg5" --plan smoke --ledger docs/smoke-ledger.md --phase "$1" 2>&1 || true; }
 out="$(pr 1)"
 grep -qxF "PHASE 1 steps=2 done=0 pending=2" <<<"$out" && ok "phase-ready: phase summary" || bad "phase-ready: summary" "$out"
@@ -391,7 +390,7 @@ grep -qF -- "- bootstrap: none" <<<"$out" && ok "phase-ready: phase notes printe
 ! grep -qF "Phase 2 notes" <<<"$out" && ok "phase-ready: other phase's notes left out" || bad "phase-ready: other notes printed" "$out"
 out="$(pr 2)"
 grep -qxF "WAITING 2a on=1a,1b" <<<"$out" && ok "phase-ready: dependent step waits" || bad "phase-ready: waiting line" "$out"
-sed -i 's/^| 1a | 1 | pending | \(.*\) |  |  |  |  |  |$/| 1a | 1 | done | \1 | aaaaaaaaaaaa | 1 | 1 | 1 | 0 |/; s/^| 1b | 1 | pending | \(.*\) |  |  |  |  |  |$/| 1b | 1 | done | \1 | bbbbbbbbbbbb | 1 | 1 | 1 | 0 |/' "$reg5/docs/smoke-ledger.md"
+sed -i 's/^| 1a | 1 | pending | \(.*\) | | | | | |$/| 1a | 1 | done | \1 | aaaaaaaaaaaa | 1 | 1 | 1 | 0 |/; s/^| 1b | 1 | pending | \(.*\) | | | | | |$/| 1b | 1 | done | \1 | bbbbbbbbbbbb | 1 | 1 | 1 | 0 |/' "$reg5/docs/smoke-ledger.md"
 out="$(pr 2)"
 grep -qxF "READY 2a route=mechanical tier=standard ancestors=aaaaaaaaaaaa,bbbbbbbbbbbb" <<<"$out" && ok "phase-ready: ready once dependencies are done, with their commits" || bad "phase-ready: ancestors" "$out"
 grep -qxF "DONE 1a aaaaaaaaaaaa" <<<"$(pr 1)" && ok "phase-ready: done step shows its commit" || bad "phase-ready: done line" "$(pr 1)"
