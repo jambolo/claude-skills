@@ -30,7 +30,7 @@ Do not just delete the leaf. In the same commit, drop its manifest entry and add
 
 ## Skill families
 
-Each category folder has its own `CLAUDE.md` with the family detail; it loads when you work under that folder. Only `finance/` has a test suite (see `finance/CLAUDE.md`).
+Each category folder has its own `CLAUDE.md` with the family detail; it loads when you work under that folder.
 
 ## Validating a change
 
