@@ -1,6 +1,6 @@
 ---
 name: new-rust-project
-version: 1.0.1
+version: 1.1.0
 description: Scaffold a new Rust project with cargo — creates the directory via cargo new, then adds a comprehensive .gitignore, MIT license, README, CI/CD GitHub Actions workflows, and seeded git commits. Also finishes a partially set-up Rust project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new Rust or cargo project, or to complete/fill in the setup of an existing one.
 ---
 
@@ -35,6 +35,11 @@ is idempotent — before running a step, check whether its output already exists
   (including `.vscode/`).
 - Only commit a step that actually changed something, keeping the same commit
   messages.
+- The initial version `0.0.1` is set only on a `Cargo.toml` this run
+  generates; an existing manifest's version is kept.
+- If a `develop` branch already exists, skip the final branch step. If the
+  repo has no `master` branch (an existing repo on another default branch),
+  rename nothing — skip creating `develop` and report it.
 
 ## Steps
 
@@ -61,9 +66,12 @@ Run these from the directory where the new project folder should live. Requires
    cargo init
    ```
 
-2. Seed an empty commit (cargo already ran `git init`):
+2. Seed an empty commit on `master` (cargo already ran `git init`, but with
+   the local default branch name, so point the unborn branch at `master`
+   first):
 
    ```bash
+   git symbolic-ref HEAD refs/heads/master
    git commit --allow-empty -m "New repo"
    ```
 
@@ -115,7 +123,8 @@ Run these from the directory where the new project folder should live. Requires
 5. README: `echo "# <project name>" > README.md`, then
    `git add README.md && git commit -m "Added default README.md"`
 
-6. Commit the cargo manifest:
+6. Set the initial version — in `Cargo.toml` change `version = "0.1.0"` (cargo's
+   default) to `version = "0.0.1"` — then commit the cargo manifest:
    `git add Cargo.toml && git commit -m "Added default Cargo.toml"`
 
 7. CI workflow — copy `templates/ci.yml` (this skill dir) to
@@ -158,6 +167,13 @@ Run these from the directory where the new project folder should live. Requires
    resolved in step 7 — reuse those pins; `dtolnay/rust-toolchain@stable` stays
    as-is. Commit both workflows together:
    `git add --all && git commit -m "Added GitHub Actions CI/CD workflows"`.
+
+9. Branches — the scaffold has two: `master` (all the commits above) and
+   `develop`. Once every step above is done, branch `develop` from `master`:
+
+   ```bash
+   git branch develop master
+   ```
 
 ## CI behavior (encoded in the template)
 
@@ -233,6 +249,6 @@ the `ubuntu-latest` leg); the `docs` job (real GitHub Pages) and `coverage` job
 (Codecov, develop-only) can't run under act. Scope act to the runnable jobs with
 `act push -j build-and-test` and `act pull_request -j lint-and-format`.
 
-Report the created project path, any steps skipped because the project was
+Report the created project path, the branches created, any steps skipped because the project was
 already partially set up, and the act results (or that act verification was
 skipped and why).

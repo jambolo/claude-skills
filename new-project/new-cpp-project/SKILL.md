@@ -1,6 +1,6 @@
 ---
 name: new-cpp-project
-version: 2.1.1
+version: 2.2.0
 description: Scaffold a new C++ project using CMake — creates the directory, git repo with seeded commits, MIT license, .gitignore, README, a CMakeLists.txt from a template (executable or library), a CMakePresets.json with dev/ci workflow presets, and a GitHub Actions CI workflow that builds, tests, lints, and checks formatting. Library scaffolds also get a Doxygen docs job deployed to GitHub Pages, a Codecov coverage job, and a CD release workflow. Also finishes a partially set-up C++ project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new C++ or CMake project, set up a C++ executable or library, or complete/fill in the setup of an existing one.
 ---
 
@@ -75,6 +75,11 @@ is idempotent — before running a step, check whether its output already exists
   committed now; `CMakeUserPresets.json` is the local one to ignore.
 - Only commit a step that actually changed something, keeping the same commit
   messages.
+- The initial version `0.0.1` is set only on a `CMakeLists.txt` this run
+  generates; an existing manifest's version is kept.
+- If a `develop` branch already exists, skip the final branch step. If the
+  repo has no `master` branch (an existing repo on another default branch),
+  rename nothing — skip creating `develop` and report it.
 
 ## Steps
 
@@ -91,7 +96,7 @@ it.
    ```bash
    mkdir -p <project name>
    cd <project name>
-   git init
+   git init -b master
    git commit --allow-empty -m "New repo"
    ```
 
@@ -148,6 +153,8 @@ it.
      `@PROJECT_DESCRIPTION@`. Write to `CMakeLists.txt`.
    - **Library** — read `templates/LIBRARY_TEMPLATE_CMakeLists.txt.in`, replace
      `@PROJECT_NAME@` and `@PROJECT_DESCRIPTION@`. Write to `CMakeLists.txt`.
+
+   Both templates set the initial version, `project(... VERSION 0.0.1)`.
 
    The template's FetchContent `GIT_TAG` pins (active GoogleTest block plus
    the commented-out example dependencies) are a current-as-of-authoring
@@ -245,6 +252,13 @@ it.
 
 Leave these placeholder files uncommitted.
 
+9. Branches — the scaffold has two: `master` (all the commits above) and
+   `develop`. Once every step above is done, branch `develop` from `master`:
+
+   ```bash
+   git branch develop master
+   ```
+
 ## CI behavior (encoded in the template)
 
 - **Triggers**: push to `master`, `develop`, `release/**`; and all pull requests.
@@ -321,6 +335,6 @@ The templates are a strict baseline; toggle these per project:
   `recursive` for nested submodules. Private submodules also need a PAT in
   `token:` — the default `GITHUB_TOKEN` cannot clone other private repos.
 
-Report the created path, whether the project was scaffolded as an executable or
+Report the created path, the branches created, whether the project was scaffolded as an executable or
 a library, and any steps skipped because the project was already partially set
 up.

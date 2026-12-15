@@ -1,6 +1,6 @@
 ---
 name: new-typescript-project
-version: 1.0.1
+version: 1.1.0
 description: Scaffold a new TypeScript project with pnpm — creates the directory, then adds a strict tsconfig, ESLint, Prettier, Vitest, TypeDoc, MIT license, .gitignore, README, CI/CD GitHub Actions workflows, and seeded git commits. Also finishes a partially set-up TypeScript project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new TypeScript, TS, or pnpm project, or to complete/fill in the setup of an existing one.
 ---
 
@@ -40,6 +40,11 @@ is idempotent — before running a step, check whether its output already exists
   missing dev dependencies.
 - Only commit a step that actually changed something, keeping the same commit
   messages.
+- The initial version `0.0.1` is set only on a `package.json` this run
+  generates; an existing manifest's version is kept.
+- If a `develop` branch already exists, skip the final branch step. If the
+  repo has no `master` branch (an existing repo on another default branch),
+  rename nothing — skip creating `develop` and report it.
 
 ## Steps
 
@@ -56,7 +61,7 @@ Run these from the directory where the new project folder should live. Requires
    ```bash
    mkdir -p <project name>
    cd <project name>
-   git init
+   git init -b master
    git commit --allow-empty -m "New repo"
    ```
 
@@ -102,7 +107,8 @@ Run these from the directory where the new project folder should live. Requires
    `git add README.md && git commit -m "Added default README.md"`
 
 5. Manifest: `pnpm init`, then edit `package.json` — set `"name"` to the
-   project name, set `"type": "module"`, replace `"main": "index.js"` with
+   project name, set `"version"` to `"0.0.1"` (`pnpm init` writes `"1.0.0"`),
+   set `"type": "module"`, replace `"main": "index.js"` with
    `"main": "dist/index.js"`, add `"types": "dist/index.d.ts"`, and add these
    scripts:
 
@@ -225,6 +231,13 @@ Run these from the directory where the new project folder should live. Requires
    pins. Commit both workflows together:
    `git add --all && git commit -m "Added GitHub Actions CI/CD workflows"`.
 
+10. Branches — the scaffold has two: `master` (all the commits above) and
+   `develop`. Once every step above is done, branch `develop` from `master`:
+
+   ```bash
+   git branch develop master
+   ```
+
 ## CI behavior (encoded in the template)
 
 - **Triggers**: push to `master`, `develop`, `release/**`; and all pull requests.
@@ -301,6 +314,6 @@ the `ubuntu-latest` leg); the `docs` job (real GitHub Pages) and `coverage` job
 (Codecov, develop-only) can't run under act. Scope act to the runnable jobs with
 `act push -j build-and-test` and `act pull_request -j lint-and-format`.
 
-Report the created project path, any steps skipped because the project was
+Report the created project path, the branches created, any steps skipped because the project was
 already partially set up, and the act results (or that act verification was
 skipped and why).

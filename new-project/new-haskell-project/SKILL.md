@@ -1,6 +1,6 @@
 ---
 name: new-haskell-project
-version: 1.0.1
+version: 1.1.0
 description: Scaffold a new Haskell project by driving cabal init non-interactively — creates the directory and git repo with seeded commits, then cabal generates the package manifest, starter sources, test suite, CHANGELOG, and MIT license itself; the skill adds a Haskell .gitignore, README, and a GitHub Actions CI workflow that builds, tests, lints (HLint), and checks formatting (Ormolu). Also finishes a partially set-up Haskell project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new Haskell, cabal, or GHC project, or to complete/fill in the setup of an existing one.
 ---
 
@@ -55,6 +55,11 @@ is idempotent — before running a step, check whether its output already exists
   (including `.vscode/`).
 - Only commit a step that actually changed something, keeping the same commit
   messages.
+- The initial version `0.0.1` is set only on a `.cabal` file this run
+  generates; an existing manifest's version is kept.
+- If a `develop` branch already exists, skip the final branch step. If the
+  repo has no `master` branch (an existing repo on another default branch),
+  rename nothing — skip creating `develop` and report it.
 
 ## Steps
 
@@ -71,7 +76,7 @@ Run from the directory where the new project folder should live. Requires
    ```bash
    mkdir -p <project name>
    cd <project name>
-   git init
+   git init -b master
    git commit --allow-empty -m "New repo"
    ```
 
@@ -125,8 +130,11 @@ Run from the directory where the new project folder should live. Requires
      --synopsis="<description>"
    ```
 
-   Everything else stays at cabal's defaults (package version 0.1.0.0, latest
-   cabal spec version, `-Wall` via a `common warnings` stanza). Author and
+   Then set the initial version to `0.0.1`: in `<project name>.cabal` change
+   the `version:` field from cabal's default `0.1.0.0` to `0.0.1`, and in
+   `CHANGELOG.md` change the `## 0.1.0.0` heading to `## 0.0.1`.
+
+   Everything else stays at cabal's defaults (latest cabal spec version, `-Wall` via a `common warnings` stanza). Author and
    maintainer are read from `git config user.name` / `user.email`; if either
    is unset, pass `--author="<name>"` and `--email="<email>"` explicitly so
    the LICENSE copyright line comes out complete. Note that cabal pins the
@@ -185,6 +193,13 @@ Run from the directory where the new project folder should live. Requires
    executable kind, `No tests to run` with exit 0. Build output lands in
    `dist-newstyle/`, which is gitignored; the working tree stays clean.
 
+9. Branches — the scaffold has two: `master` (all the commits above) and
+   `develop`. Once every step above is done, branch `develop` from `master`:
+
+   ```bash
+   git branch develop master
+   ```
+
 ## CI behavior (encoded in the template)
 
 - **Triggers**: push to `master`, `develop`, `release/**`; and all pull requests.
@@ -232,6 +247,6 @@ execute (expect only the `ubuntu-latest` leg), and the first `build-and-test`
 run downloads and installs GHC inside the container — several GB and several
 minutes before any Haskell compiles.
 
-Report the created project path, the package kind, any steps skipped because
+Report the created project path, the package kind, the branches created, any steps skipped because
 the project was already partially set up, and the act results (or that act
 verification was skipped and why).

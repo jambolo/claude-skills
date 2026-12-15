@@ -1,6 +1,6 @@
 ---
 name: new-tauri-project
-version: 1.0.1
+version: 1.1.0
 description: Scaffold a new Tauri desktop application — a cargo workspace with a UI-agnostic Rust compute-core crate (src-core) and a thin Tauri shell crate (src-tauri), plus a TypeScript + Vite + Vitest frontend (src) managed by pnpm, with ESLint, Prettier, MIT license, .gitignore, README, CI/CD GitHub Actions workflows, and seeded git commits. Also finishes a partially set-up Tauri project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new Tauri app, desktop app, or Rust + TypeScript GUI project, or to complete/fill in the setup of an existing one. For a pure Rust project (no UI) use new-rust-project; for a pure TypeScript/Node project use new-typescript-project.
 ---
 
@@ -83,6 +83,11 @@ exists:
 - If `src-tauri/icons/` already has icons, skip icon generation.
 - Only commit a step that actually changed something, keeping the same commit
   messages.
+- The initial version `0.0.1` is set only on a `package.json` or crate this run
+  generates; an existing manifest's version is kept.
+- If a `develop` branch already exists, skip the final branch step. If the
+  repo has no `master` branch (an existing repo on another default branch),
+  rename nothing — skip creating `develop` and report it.
 
 ## Steps
 
@@ -103,7 +108,7 @@ rather than debugging further.
    ```bash
    mkdir -p <project name>
    cd <project name>
-   git init
+   git init -b master
    git commit --allow-empty -m "New repo"
    ```
 
@@ -162,7 +167,9 @@ rather than debugging further.
    `git add README.md && git commit -m "Added default README.md"`
 
 5. Manifest: `pnpm init`, then edit `package.json` — set `"name"` to the
-   project name, add `"private": true` (an app is never published), set
+   project name, set `"version"` to `"0.0.1"` (`pnpm init` writes `"1.0.0"`;
+   the copied `tauri.conf.json` and crate `Cargo.toml`s already say `0.0.1`),
+   add `"private": true` (an app is never published), set
    `"type": "module"`, remove `"main"`, and add these scripts plus the pnpm
    build-script approval for esbuild:
 
@@ -320,6 +327,13 @@ rather than debugging further.
     in step 9 — reuse those pins. Commit both workflows together:
     `git add --all && git commit -m "Added GitHub Actions CI/CD workflows"`.
 
+11. Branches — the scaffold has two: `master` (all the commits above) and
+    `develop`. Once every step above is done, branch `develop` from `master`:
+
+    ```bash
+    git branch develop master
+    ```
+
 ## CI behavior (encoded in the template)
 
 - **Triggers**: push to `master`, `develop`, `release/**`; and all pull
@@ -419,6 +433,6 @@ both runnable jobs `apt-get install` the webkit2gtk stack and compile the
 full Tauri dependency tree inside the container, so the first run takes many
 minutes — treat a timeout as "skipped", not a failure.
 
-Report the created project path, any steps skipped because the project was
+Report the created project path, the branches created, any steps skipped because the project was
 already partially set up, and the act results (or that act verification was
 skipped and why).

@@ -15,6 +15,7 @@ Decisions that shape the `new-*-project` scaffolders, numbered in the order they
 | [0009](0009-cpp-builds-are-driven-by-a-committed-cmakepresets-json.md) | C++ scaffolds commit a `CMakePresets.json`, and CI runs CMake only through it | Accepted | 2026-11-24 | — |
 | [0010](0010-cpp-templates-target-current-cmake.md) | C++ templates target current CMake: a 3.28 floor for executables, 4.5 for libraries, built-in features over hand-rolled ones | Accepted | 2026-11-24 | — |
 | [0011](0011-cpp-scaffolds-ship-a-clang-format.md) | C++ scaffolds ship a `.clang-format` so the CI format check has a stated style | Accepted | 2026-11-26 | — |
+| [0012](0012-scaffolds-start-at-0-0-1-on-master-and-develop.md) | Scaffolds start at version 0.0.1 on `master`, with `develop` branched from it | Accepted | 2026-12-15 | — |
 
 ## Reversed designs
 

@@ -1,12 +1,12 @@
 ---
 name: new-julia-project
-version: 1.0.1
+version: 1.1.0
 description: Scaffold a new Julia package using PkgTemplates — generates the package directory with Project.toml, git repo, a .gitignore tuned for Julia, MIT license, README, and a GitHub Actions CI workflow that builds, tests, lints, and checks formatting. Also finishes a partially set-up Julia package, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new Julia project or package, or to complete/fill in the setup of an existing one.
 ---
 
 # New Julia package
 
-Create a fresh Julia package via `PkgTemplates`: `Project.toml` (version 0.1.0),
+Create a fresh Julia package via `PkgTemplates`: `Project.toml` (version 0.0.1),
 a git repo with Julia-aware ignore rules, default `src/` + `test/`, MIT license,
 README, and a custom GitHub Actions CI workflow.
 
@@ -29,9 +29,8 @@ partially set-up package skips generation instead:
 
 - If the folder exists and contains a `Project.toml`, skip steps 1–3 (just
   `cd` into the folder) and apply the remaining steps, adding only what's
-  missing: ensure the git
-  repo exists (`git init` if not), ensure `.gitignore` covers the Julia rules
-  from step 2's `ignore` list plus `.vscode/` (append missing entries, never
+  missing: ensure the git repo exists (`git init -b master` if not), ensure
+  `.gitignore` covers the Julia rules from step 2's `ignore` list plus `.vscode/` (append missing entries, never
   replace the file), and if `LICENSE` is missing generate it with
   `npx license MIT` (year and author from git config; fall back to
   `reference/mit-license.txt` with `<YEAR>` → current year followed by
@@ -40,6 +39,11 @@ partially set-up package skips generation instead:
   not overwritten; skip that step and its commit.
 - Only commit a step that actually changed something, keeping the same commit
   messages.
+- The initial version `0.0.1` is set only on a `Project.toml` this run
+  generates; an existing manifest's version is kept.
+- If a `develop` branch already exists, skip the final branch step. If the
+  repo has no `master` branch (an existing repo on another default branch),
+  rename nothing — skip creating `develop` and report it.
 - If the folder is non-empty but has no `Project.toml`, stop and ask the user
   how to proceed.
 
@@ -61,15 +65,17 @@ PATH and `julia` with the `PkgTemplates` package installed.
 2. Generate the package. Substitute `<project name>` in both places:
 
    ```bash
-   julia --project="<project name>" -e 'using PkgTemplates; PkgTemplates.Template(; interactive=false, dir=".", plugins=[ProjectFile(; version=v"0.1.0"), !Readme, License(; name="MIT"), Git(; ignore=["*.jl.cov", "*.jl.*.cov", "*.jl.mem", "docs/build/", "docs/site/", ".vscode/"]), !CompatHelper, !TagBot, !GitHubActions, !Dependabot])("<project name>")'
+   julia --project="<project name>" -e 'using PkgTemplates; PkgTemplates.Template(; interactive=false, dir=".", plugins=[ProjectFile(; version=v"0.0.1"), !Readme, License(; name="MIT"), Git(; branch="master", ignore=["*.jl.cov", "*.jl.*.cov", "*.jl.mem", "docs/build/", "docs/site/", ".vscode/"]), !CompatHelper, !TagBot, !GitHubActions, !Dependabot])("<project name>")'
    ```
 
    The `!Plugin` entries disable the named default plugins (the stock `Readme`
    and `GitHubActions` output — this skill supplies its own). The `License`
    plugin generates the MIT `LICENSE` with author and year from git config, and
    the `Git` plugin's `ignore` list (including `.vscode/`) becomes the
-   `.gitignore`. PkgTemplates already inits the git repo and makes the first
-   commit, which includes the license.
+   `.gitignore`. The `ProjectFile` plugin sets the initial version `0.0.1`, and
+   `branch="master"` names the initial branch regardless of git's
+   `init.defaultBranch`. PkgTemplates already inits the git repo and makes the
+   first commit, which includes the license.
 
 3. `cd <project name>`. Spot-check `LICENSE` — the copyright line should read
    `Copyright (c) <current year> <git config user.name>`.
@@ -104,6 +110,13 @@ PATH and `julia` with the `PkgTemplates` package installed.
 
    Commit: `git add --all && git commit -m "Added GitHub Actions CI workflow"`.
 
+6. Branches — the scaffold has two: `master` (all the commits above) and
+   `develop`. Once every step above is done, branch `develop` from `master`:
+
+   ```bash
+   git branch develop master
+   ```
+
 ## CI behavior (encoded in the template)
 
 - **Triggers**: push to `master`, `develop`, `release/**`; and all pull requests.
@@ -135,6 +148,6 @@ The medium image (`catthehacker/ubuntu:act-latest`) is sufficient; pin it
 non-interactively with `-P ubuntu-latest=catthehacker/ubuntu:act-latest`.
 Confirm step 2 skips lint/format and step 3 includes them.
 
-Report the created package path, any steps skipped because the package was
-already partially set up, and the act results (or that act verification was
+Report the created package path, the branches created, any steps skipped
+because the package was already partially set up, and the act results (or that act verification was
 skipped and why).
