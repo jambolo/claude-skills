@@ -1,0 +1,18 @@
+{
+  "name": "@PROJECT_NAME@",
+  "version": "0.0.1",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage --coverage.reporter=lcov",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "docs": "typedoc src/index.ts"
+  },
+  "packageManager": "pnpm@@PNPM_VERSION@"
+}

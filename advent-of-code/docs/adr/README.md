@@ -10,6 +10,7 @@ Decisions that shape the `advent-of-code` skill, numbered in the order they were
 | [0004](0004-aoc-layout-researched-from-community-practice.md) | The AoC layout is researched from community practice, not hardcoded, and the sources are recorded | Accepted | 2026-06-09 | — |
 | [0005](0005-puzzle-inputs-are-not-republished-from-public-repos.md) | Every day has `input.txt` and `example.txt`; whether `input.txt` is committed is decided once, at scaffold | Accepted | 2026-08-24 | — |
 | [0006](0006-run-verifies-real-input-answers-only.md) | Run verifies real-input answers only: example runs, failed runs, and stub output never reach the answer table | Accepted | 2026-08-24 | — |
+| [0007](0007-scaffolders-own-development-setup.md) | Scaffolders own all development setup; scaffold passes one requirement | Accepted | 2026-12-17 | — |
 
 ## Reversed designs
 

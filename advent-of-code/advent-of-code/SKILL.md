@@ -1,6 +1,6 @@
 ---
 name: advent-of-code
-version: 1.1.1
+version: 2.0.0
 description: >
   Manages Advent of Code projects across any language. Use this skill whenever
   the user mentions Advent of Code, AoC, puzzle solutions, or working on a
@@ -10,8 +10,9 @@ description: >
   (2) scaffold — bootstrap a new AoC project, delegating repo setup to the
       matching new-<language>-project skill (new-rust-project,
       new-cpp-project, new-typescript-project, new-julia-project,
-      new-haskell-project) when one exists, then layering on an AoC-specific
-      structure researched from community practice for that language;
+      new-haskell-project, or new-generic-project for any other language),
+      then layering on an AoC-specific structure researched from community
+      practice for that language;
   (3) stub — add a stub for a new day to an existing project;
   (4) run — execute a day's solution and verify its output against the answers
       in README.md.
@@ -31,10 +32,9 @@ programming language. The four operations can be combined in a single request
 (e.g., "scaffold a new Rust AoC 2024 project and add a stub for day 1").
 
 The scaffold operation is built on top of the `new-<language>-project`
-scaffolder skills: when the project's language has one, that skill does the
-repo bootstrap (git history, .gitignore, license, README, build config, CI)
-and this skill only adds what is AoC-specific. Do not reimplement anything a
-scaffolder skill already does.
+scaffolder skills: the scaffolder produces a working repo and this skill only
+adds what is AoC-specific. Development setup (toolchain, build, CI) belongs to
+the scaffolder; do not reimplement any of it here.
 
 ---
 
@@ -135,8 +135,7 @@ contain or why days stay independent.
 - Language, runtime version, build system
 - Year, and what "Advent of Code" is (one sentence)
 - How the repo was bootstrapped, in one line (e.g., "bootstrapped via
-  new-rust-project" or "inline; no language skill, no CI") — don't
-  enumerate the bootstrap artifacts
+  new-rust-project") — don't enumerate the bootstrap artifacts
 
 **Repository layout** — describe the actual directory tree:
 
@@ -216,31 +215,27 @@ the seeded git history is intentional output.
 
 ### Phase A — Bootstrap the repository
 
-Check whether a `new-<language>-project` skill exists for the project's
-language. If it does, **invoke it via the Skill tool** — do not replicate its
-steps by hand. It produces the git repo with seeded commits, .gitignore, MIT
-license, starter README, build config, and (where the skill provides one) a
-CI workflow. Pass that language's **Notes** cell from the table below to the
-skill via the Skill tool's `args` parameter — the bootstrap skill loads into
-this same context, so its own defaults will otherwise win over the AoC-specific
-overrides.
+Invoke the scaffolder for the project's language **via the Skill tool** — do
+not replicate its steps by hand:
 
-| Language | Bootstrap skill | Notes for the delegated run |
-| --- | --- | --- |
-| Rust | `new-rust-project` | Project name = AoC repo name (e.g., `advent-of-code-2024`). AoC repos are binary-only with no Pages, Codecov, or releases: skip `cd.yml` and remove the `docs` and `coverage` CI jobs unless the user asks for them. |
-| C++ | `new-cpp-project` | Use the **executable** variant. |
-| TypeScript | `new-typescript-project` | Creates the project folder itself and always uses pnpm — invoke it from the parent directory. |
-| Julia | `new-julia-project` | Package name must be a valid Julia identifier (e.g., `AdventOfCode2024`). |
-| Haskell | `new-haskell-project` | Hyphenated names are fine (`advent-of-code-2024`). Use the default **library + executable** kind — days become further executables over the shared library. |
+| Language | Scaffolder |
+| --- | --- |
+| C++ | `new-cpp-project` |
+| Haskell | `new-haskell-project` |
+| Julia | `new-julia-project` |
+| Rust | `new-rust-project` |
+| TypeScript | `new-typescript-project` |
+| Any other | `new-generic-project` |
 
-For any other language, bootstrap inline, matching the same conventions the
-scaffolder skills share:
+Pass this requirement in the Skill tool's `args`, with the names filled in
+(the scaffolder loads into this same context, so its own defaults would
+otherwise win):
 
-1. `git init`, then `git commit --allow-empty -m "New repo"`
-2. Language-appropriate `.gitignore` — commit
-3. MIT license, `Copyright (c) <current year> John Bolton` — commit
-4. `README.md` containing only `# <project name>` — commit
-5. Build configuration (`go.mod`, `Makefile`, etc.) — commit
+> Project name `advent-of-code-<year>`, language <language>. An application
+> with release `off`.
+
+Everything else is the scaffolder's job, including how it maps "application"
+to a kind and what it names the package. Carry on from the repo it creates.
 
 ### Phase B — AoC layer
 
@@ -278,7 +273,8 @@ step.
    CLAUDE.md is written — don't create CLAUDE.md early. Recording them there
    is what stops later sessions re-researching or second-guessing the layout.
 
-2. **Rewrite `README.md`** (overwriting the bootstrap placeholder), then
+2. **Rewrite `README.md`** (overwriting the bootstrap placeholder, but
+   keeping any badge lines the scaffolder put under the title, in place), then
    commit:
 
    ```markdown
@@ -301,10 +297,9 @@ step.
 
 4. **Stub for day 1** — follow the stub operation for day 1.
 
-5. **CI fix-up** — if the bootstrap skill installed a CI workflow, make sure
-   it still passes against the restructured layout (e.g., workspace-wide
-   `cargo build`/`cargo test` instead of a single crate). If the language had
-   no bootstrap skill, CI is optional — add it only if the user asks.
+5. **CI check** — if the repo has a CI workflow, make sure it still covers
+   and passes on the restructured layout (every day and the common library
+   build and test), adjusting it only as far as the restructure requires.
 
 6. **`CLAUDE.md`** — follow the init operation. Record the bootstrap skill used
    (one line, per the init operation's project identity) so later operations know

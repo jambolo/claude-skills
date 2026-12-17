@@ -1,122 +1,109 @@
 # Design — `new-project` family
 
-Decision records: [adr/](adr/README.md).
+Six scaffolders with their own language — `new-cpp-project`, `new-haskell-project`, `new-julia-project`, `new-rust-project`, `new-typescript-project`, `new-tauri-project` — plus `new-generic-project` for any other, and `new-project-tools`, the script they share. `advent-of-code` also uses them to bootstrap its projects.
 
-Six per-language scaffolders — `new-cpp-project`, `new-haskell-project`, `new-julia-project`, `new-rust-project`, `new-typescript-project`, `new-tauri-project` — each an instruction-plus-template skill with no scripts or agents. They also serve as the bootstrap layer for `advent-of-code` scaffolds, so behavior changes here propagate there.
+Decisions and their reasons are in [adr/](adr/README.md). Script commands, and how to adjust a finished scaffold, are in [new-project-tools/SKILL.md](../new-project-tools/SKILL.md).
 
-## Common output
+## How a scaffolder is built
 
-Whether done explicitly or via the language's platform tooling, every skill produces:
+A `SKILL.md` lists inputs and a short sequence of commands. The work is in three places:
 
-1. A project folder named after the project — created if it doesn't already exist, used as-is otherwise (Julia is the exception: PkgTemplates must create the folder itself, so only an empty pre-existing folder is accepted — see [Julia](#new-julia-project)).
-2. A git repo whose seeded commit history reflects the setup steps, one commit per step, on `master`, plus a `develop` branch created from `master` as the last step ([0012](adr/0012-scaffolds-start-at-0-0-1-on-master-and-develop.md)).
-3. A language-tuned `.gitignore` (always including `.vscode/`), an MIT license, and a README containing only `# <project name>`.
-4. The language's native project manifest / build configuration, with the initial version `0.0.1` (`CMakeLists.txt` + `CMakePresets.json`, `<name>.cabal`, `Project.toml`, `Cargo.toml`, `package.json` + `tsconfig.json`, or for Tauri a cargo workspace plus `package.json` + `tauri.conf.json`).
-5. A skeleton source layout ready to build (C++ placeholders are empty and uncommitted — see [C++](#new-cpp-project)).
-6. A GitHub Actions CI workflow at `.github/workflows/ci.yml`, and for most skills a CD workflow at `.github/workflows/cd.yml` (see the topology below).
+| Part | Holds |
+| --- | --- |
+| `new-project-tools/scripts/scaffold.sh` | Everything common: repo, `.gitignore`, license, README, commits, rendering, version pins, workflows, branches, final report ([0016](adr/0016-shared-mechanics-are-one-script.md)) |
+| The skill's `templates/` | `ci.yml`, `release.yml`, and one folder per kind or layer, copied as a tree |
+| The language's own generator | The manifest and starter sources, where a good generator exists ([0004](adr/0004-generator-preference-order.md)) |
 
-## Scaffolder conventions
+The scaffolders find the script by relative path, so `new-project-tools` must be installed next to them. They stop if it is missing.
 
-All scaffolders converge on the same shape:
+## What every scaffold has
 
-- Git-first: `git init -b master` (Rust points cargo's unborn branch at `master` with `git symbolic-ref`; Julia passes `Git(; branch="master")`), then **one commit per setup step** ("New repo" empty commit, then "Added .gitignore", "Added MIT License", "Added default README.md", then manifest, toolchain, and workflow commits). The seeded-commit history is intentional output, not incidental. Julia deviates: PkgTemplates makes the first commit itself (repo, `.gitignore`, `LICENSE`, `Project.toml`, sources together), so there is no "New repo" commit.
-- **Initial version `0.0.1`; branches `master` and `develop`** ([0012](adr/0012-scaffolds-start-at-0-0-1-on-master-and-develop.md)): every generated manifest is set to `0.0.1`, overriding the generator default where it differs (cargo `0.1.0`, cabal `0.1.0.0` plus the `CHANGELOG.md` heading, `pnpm init` `1.0.0`; C++ and Tauri templates and Julia's `ProjectFile` carry `0.0.1` directly). The final step of every skill is `git branch develop master`; the session stays on `master`. In partial-setup mode an existing manifest's version is kept, an existing `develop` is kept, and a repo with no `master` is reported, not renamed.
-- **Commit messages are exactly the ones the skill gives** — no `Co-Authored-By:` or other attribution trailer, overriding the session's default commit guidance ([0008](adr/0008-scaffold-commit-messages-are-exact-no-attribution-trailers.md)).
-- Generator preference order ([0004](adr/0004-generator-preference-order.md)): **language-native tooling first** (`cargo`, `cabal init`, `PkgTemplates`, `tsc --init`, `pnpm init`), **npx generators second** (`npx gitignore <lang>`, `npx license MIT` — even in non-Node projects; `pnpm dlx` in Node projects), **bundled templates / hand-written content last**. Generated output is post-processed rather than replaced. Each skill states its order and any deviation in a "Tool preference" section.
-- **pnpm is the preferred package manager for Node-based projects** ([0003](adr/0003-pnpm-only-for-node-scaffolds.md)) — `new-typescript-project` and `new-tauri-project` are pnpm-only by design (not an omission), and any future Node-based scaffolder should default to pnpm too (`pnpm add`, `pnpm dlx` instead of `npx`). The pnpm version lives only in `package.json`'s `packageManager` field; CI's `pnpm/action-setup` has no `version:` input. Plain `npx` remains fine for one-off generators in non-Node projects.
-- Always produce: MIT license (`Copyright (c) <year> <git config user.name>`, verified after generation because `npx license` reads npm config), language-appropriate `.gitignore` that **includes `.vscode/`**, README headed by the project name. `reference/mit-license.txt` (with `<YEAR>`) is the fallback when the generator is unavailable.
-- Idempotent / partial-setup aware ([0005](adr/0005-idempotent-partial-setup-mode.md)): each skill has a "Partially set-up projects" section — existing artifacts are kept, never overwritten (`.gitignore` is merged by appending missing entries), generation is skipped when the language manifest already exists, the "New repo" commit is skipped when history exists, and a step is committed — under its standard message — only if it changed something. The mode adds; it never repairs a stale artifact.
-- Template pins are a baseline refreshed at scaffold time ([0002](adr/0002-template-pins-are-a-baseline-refreshed-at-scaffold-time.md)): before committing a copied template, every versioned action is bumped to its latest stable **major** via unauthenticated `git ls-remote --tags` (releases page as fallback). Channel/tool pins (`dtolnay/rust-toolchain@stable`, `taiki-e/install-action@cargo-llvm-cov`, `node-version: lts/*`, Julia `version: '1'`, Haskell `cabal-version: latest`) stay as written. Toolchain-matched pins come from the local toolchain, not upstream (Haskell GHC; C++ `cmake_minimum_required` upper bound). Each skill lists exactly which pins it refreshes.
-- act validation is optional ([0006](adr/0006-act-validation-is-optional-and-reported.md)): skipped (and reported as skipped) when `act` is not on PATH or Docker isn't running. When it runs it exercises only Linux-runnable jobs (`build-and-test` on push, `lint-and-format` on pull_request); Windows/macOS legs, `docs`, and `coverage` are expected non-results. C++ opts out of act entirely.
-- Every skill ends with a report: created path, kind where applicable, steps skipped by partial-setup mode, and act results or why they were skipped.
-- External tooling must be on PATH, per target language: `git` always; `npm`/`npx` for non-Node generators; `pnpm` + `node` (TypeScript, Tauri); `cargo` (Rust, Tauri); `ghc` + `cabal` (Haskell); `julia` + `PkgTemplates` (Julia). `cmake` is optional for C++ — only needed to build, and used if present to refresh the policy upper bound.
+- A folder named after the project, used as it is if it exists.
+- One commit per step, with exactly the messages the skill gives and no attribution trailer ([0008](adr/0008-scaffold-commit-messages-are-exact-no-attribution-trailers.md)): "New repo", "Added .gitignore", "Added MIT License", "Added default README.md", then the language's own, then "Added GitHub Actions CI/CD workflows" ("CI workflow" without a release workflow).
+- Branches `master` and `develop`, and version `0.0.1` ([0012](adr/0012-scaffolds-start-at-0-0-1-on-master-and-develop.md)).
+- A `.gitignore` that covers the language, `.claude/`, and `.vscode/`; an MIT license in the name of `git config user.name`; and a README with the title and the CI and Codecov badges.
+- CI and, with release `on`, a release workflow. `new-generic-project` has neither, and no badges.
 
-## Shared CI/CD topology
+**Existing projects.** The same steps finish a partially set-up project ([0005](adr/0005-idempotent-partial-setup-mode.md)): existing files, versions, and branches are kept, and a step commits only what it changed.
 
-All workflows are bundled `templates/ci.yml` / `templates/cd.yml` copied into the project with at most token substitution; the `SKILL.md` describes the encoded behavior rather than restating YAML ([0001](adr/0001-shared-ci-cd-workflow-topology.md)). The layout assumes git-flow: `master` is released, `develop` is integration, `release/**` are release branches.
+**Shared inputs.** Every language skill takes **release** `on` (default) or `off`, and maps a request for an "application" to one of its kinds ([0014](adr/0014-shared-release-input-and-application-requests.md)).
 
-| Job | Workflow | Runs on | Purpose |
+**Pins.** Versions in templates are only a starting point; each scaffold moves them to the current release ([0002](adr/0002-template-pins-are-a-baseline-refreshed-at-scaffold-time.md)).
+
+## Workflows
+
+Both follow one topology in every language ([0001](adr/0001-shared-ci-cd-workflow-topology.md)). `master` is released, `develop` is integration, and `release/**` are release branches.
+
+| Workflow | Job | Runs on | Does |
 | --- | --- | --- | --- |
-| `build-and-test` | `ci.yml` | push to `master` / `develop` / `release/**`, and every pull request | Build + test across an OS matrix (`fail-fast: false`) |
-| `lint-and-format` | `ci.yml` | pull requests only (`if: github.event_name == 'pull_request'`) | Formatter check + linter, `ubuntu-latest` |
-| `docs` | `ci.yml` | `master` only, `needs: build-and-test` | Build API docs, deploy to GitHub Pages (requires Pages enabled) |
-| `coverage` | `ci.yml` | `develop` only, `needs: build-and-test` | Coverage report to Codecov (requires `CODECOV_TOKEN`) |
-| `build` | `cd.yml` | push to `master` touching the version manifest | Build + test gate on `ubuntu-latest` — never tag a broken master |
-| `release` | `cd.yml` | after `build` (`contents: write`) | Read version; if tag `v<version>` is absent, create + push it, then merge `master` into `develop` (`--no-ff`). Idempotent |
+| `ci.yml` | `build-and-test` | pushes to those branches and every pull request | Builds and tests on each OS in the matrix |
+| | `lint-and-format` | pull requests | Checks formatting and lints |
+| | `coverage` | `develop`, after `build-and-test` | Uploads coverage to Codecov |
+| `release.yml` | `build` | every push to `master` | Builds and tests, so a broken `master` is never tagged |
+| | `release` | after `build` | Tags `v<version>` if that tag doesn't exist and merges `master` into `develop` |
+| | `docs` or `deploy` | after `build` | Publishes to GitHub Pages |
 
-Pull-request runs cancel superseded in-progress runs (`cancel-in-progress` only for PR events). Which publishing jobs (`docs`, `coverage`, `cd.yml`) a scaffold keeps depends on its kind ([0007](adr/0007-publishing-jobs-follow-scaffold-kind.md)):
+A newer push to a pull request cancels the run in progress. Each `release.yml` template has the jobs for every kind; the skill drops the ones that don't apply ([0007](adr/0007-publishing-jobs-follow-scaffold-kind.md)):
 
-| Skill | Matrix | `docs` | `coverage` | `cd.yml` (version source) |
+| Skill and kind | OS matrix | Coverage tool | Version read from | Pages job |
 | --- | --- | --- | --- | --- |
-| C++ executable | ubuntu, windows | — | — | — |
-| C++ library | ubuntu, windows | Doxygen | gcovr | `project(... VERSION ...)` in `CMakeLists.txt` |
-| Haskell (all kinds) | ubuntu, windows | — | — | — |
-| Julia | ubuntu only | — | — | — |
-| Rust | ubuntu, windows | `cargo doc` | `cargo llvm-cov` | `Cargo.toml` via `cargo get` |
-| TypeScript | ubuntu, windows | TypeDoc | Vitest V8 lcov | `package.json` via `node -p` |
-| Tauri | ubuntu, windows, macos | — (application) | `cargo llvm-cov` + Vitest lcov | `package.json` via `node -p` |
+| C++ `executable` | Ubuntu, Windows | gcovr | `CMakeLists.txt` | — |
+| C++ `library` | Ubuntu, Windows | gcovr | `CMakeLists.txt` | `docs` (Doxygen) |
+| Haskell library + executable | Ubuntu | HPC | `.cabal` | — |
+| Haskell executable | Ubuntu | — (no test suite) | `.cabal` | — |
+| Haskell library | Ubuntu | HPC | `.cabal` | `docs` (Haddock) |
+| Julia | Ubuntu | `julia-processcoverage` | `Project.toml` | `docs` (Documenter) |
+| Rust `bin` | Ubuntu, Windows | `cargo llvm-cov` | `Cargo.toml` | — |
+| Rust `lib` | Ubuntu, Windows | `cargo llvm-cov` | `Cargo.toml` | `docs` (`cargo doc`) |
+| TypeScript `library` | Ubuntu, Windows | Vitest | `package.json` | `docs` (TypeDoc) |
+| TypeScript `cli` | Ubuntu, Windows | Vitest | `package.json` | — |
+| TypeScript `app` | Ubuntu, Windows | Vitest | `package.json` | `deploy` (Vite build) |
+| Tauri | Ubuntu, Windows, macOS | `cargo llvm-cov` + Vitest | `package.json` | — |
 
-Julia's workflow is the minimal two-job form: no OS matrix and no concurrency block. Every skill's "Adjust per project" section lists what to remove or restore (e.g. drop `docs` without Pages; enable `submodules:` on checkout when the repo has `.gitmodules`).
+Linux-runnable jobs are checked locally with act when it is available, except for C++ ([0006](adr/0006-act-validation-is-optional-and-reported.md)).
 
-## new-cpp-project
+## Language specifics
 
-Scaffolds a C++ CMake project as an **executable** (default; optional executable name, defaulting to the project name) or **library**, rendering `CMakeLists.txt` from a bundled template with the project name, executable name, and description substituted. There is no native CMake project generator, so bundled templates are the source; `.gitignore` and `LICENSE` still come from `npx gitignore c++` / `npx license MIT`. The `.gitignore` adds `build/`, `CMakeUserPresets.json`, Visual Studio artifacts (`out/`, `.vs/`, `CMakeSettings.json`), `.vscode/`, and `*.orig`; `CMakePresets.json` is deliberately **not** ignored (partial-setup mode removes that line from older scaffolds).
+### C++
 
-Seeded commits: "New repo", ".gitignore", "MIT License", "README.md", "default CMakeLists.txt", "CMakePresets.json", ".clang-format", then "Added GitHub Actions CI workflow" (executable) or "Added GitHub Actions CI/CD workflows" (library). Placeholder files are created but intentionally left uncommitted: `main.cpp` (executable); `include/<name>/<name>.h`, `<name>.cpp`, `cmake/<name>Config.cmake.in`, and `test/CMakeLists.txt` (library).
+- **Templates are the source**, because CMake has no project generator: `common/` plus `executable/` or `library/`. The executable's `CMakePresets.json` is the library's without the `docs` and `ci-verify-headers` presets; change both together.
+- **Placeholders stay uncommitted.** `main.cpp`, the library's source and header, its package config template, and its `test/` folder are created for the user to fill in. CI is meaningful only once they are committed.
+- **Presets are the only home of build settings** ([0009](adr/0009-cpp-builds-are-driven-by-a-committed-cmakepresets-json.md)): `dev`, `ci`, `coverage`, and for libraries `docs`. The workflows contain no CMake flags.
+- **CMake versions** ([0010](adr/0010-cpp-templates-target-current-cmake.md)): an executable needs 3.28, a library 4.5. Only the policy maximum is updated.
+- **A library is a complete package**: a header file set in which every public header must compile on its own, GoogleTest tests (one executable per `test/*.cpp`), and an install with a CMake package config, a CPS description, and an SPDX SBOM.
+- **Format** is the scaffolded `.clang-format` ([0011](adr/0011-cpp-scaffolds-ship-a-clang-format.md)); `clang-tidy` runs its default checks, and any finding fails the job.
 
-**CMake versions** ([0010](adr/0010-cpp-templates-target-current-cmake.md)): the executable template requires `cmake_minimum_required(VERSION 3.28...4.5)` — 3.28 is Ubuntu 24.04's CMake and the first with every feature used — and the library template `cmake_minimum_required(VERSION 4.5)` for CPS `install(PACKAGE_INFO)`, `SemanticVersion` compatibility, `install(SBOM)`, and Doxygen `USES_TERMINAL`. The floor is fixed; only the upper bound is refreshed, raise-only, from a local `cmake --version` when present (the library gains a `4.5...<local>` range). Both templates use C++17 (`cxx_std_17`, extensions off), `/W4 /permissive-` or `-Wall -Wextra -Wpedantic`, `PROJECT_IS_TOP_LEVEL`-dependent options, and FetchContent `EXCLUDE_FROM_ALL SYSTEM FIND_PACKAGE_ARGS` so an installed package wins. GoogleTest (`v1.17.0` baseline; refreshed to the exact latest tag, including commented example dependencies CLI11 and nlohmann_json) is fetched only when `<name>_BUILD_TESTS=ON`, inside a `block()` that exempts it from warnings-as-errors. The executable template adds `test/` only if `test/CMakeLists.txt` exists.
+### Haskell
 
-**Presets** ([0009](adr/0009-cpp-builds-are-driven-by-a-committed-cmakepresets-json.md)): a committed `CMakePresets.json` (schema version 8) is the single home of build configuration; build trees land in `build/<preset>`. Configure presets `dev` (Debug, tests), `ci` (Release, tests, `CMAKE_COMPILE_WARNING_AS_ERROR=ON`), `coverage` (Debug, `--coverage`, disabled on Windows hosts), and `docs` (`<name>_BUILD_DOCS=ON`); a `ci-verify-headers` build preset builds `all_verify_interface_header_sets`; test presets set `outputOnFailure` and `noTestsAction: ignore`; workflow presets `dev`, `ci`, `coverage`, `docs` chain them. For executables the skill deletes the `coverage`, `docs`, and `ci-verify-headers` presets (and that step of the `ci` workflow preset); `cmakeMinimumRequired` stays 3.28. For libraries it is set to 4.5.0 to match the template floor. Locally, `cmake --workflow --preset dev` is the everyday loop and `--preset ci` reproduces CI.
+- `cabal init` generates the package in a temporary folder, and the missing files are copied in.
+- CI pins GHC to the compiler that ran `cabal init`, because cabal bounds `base` to it. It caches the cabal store right after the dependencies build, so a broken project build doesn't lose the cache.
+- `lint-and-format` runs Ormolu and HLint. The generated qualified import is rewritten, because Ormolu formats it differently under `GHC2021`. The Haddock job finds its output by search, because the path contains the platform and GHC version.
 
-**Style** ([0011](adr/0011-cpp-scaffolds-ship-a-clang-format.md)): a `.clang-format` (Google base, 120 columns, 4-space indent, `AccessModifierOffset: -4`) is copied verbatim and committed, so the CI format check enforces a stated style. There is no `.clang-tidy`; clang-tidy runs default checks.
+### Julia
 
-The library variant additionally produces a `FILE_SET HEADERS` under `include/<name>/` with `VERIFY_INTERFACE_HEADER_SETS` (every public header must compile on its own), a Doxygen `docs` target via `doxygen_add_docs` configured by `DOXYGEN_*` variables (no `Doxyfile.in`), versioned shared-library properties (`VERSION`, `SOVERSION`, `DEBUG_POSTFIX d`), a complete install package behind `<name>_INSTALL` (export set with `<name>::` namespace, `configure_package_config_file` + `check_required_components`, a `SemanticVersion` version file, a CPS description, and an SPDX SBOM), and a GTest `test/` directory that builds one test executable per `test/*.cpp` with `gtest_discover_tests`.
+- PkgTemplates generates the package in a temporary folder, because it refuses an existing one. Its own README, license, CI, and bot plugins are disabled.
+- A repo-style name is converted to a Julia identifier. The badges assume the conventional repository name `<Name>.jl`.
+- With release `on`, the `Documenter` plugin adds `docs/`. The release workflow deploys it, not Documenter itself.
+- `lint-and-format` runs JuliaFormatter and JET. The generated package is formatted before it is copied in, because PkgTemplates' `docs/make.jl` doesn't match JuliaFormatter's default style.
 
-CI and CD contain no CMake flags and are copied verbatim — the project name is substituted only into the presets. `build-and-test` runs `cmake --workflow --preset ci` (configure, build, library header verification, `ctest`) on `ubuntu-latest` + `windows-latest`, with workflow-level `CMAKE_BUILD_PARALLEL_LEVEL=4` and CTest choosing its own parallelism. Pull requests also get `lint-and-format`: `clang-format --dry-run --Werror` over tracked `*.cpp`/`*.h`, then `clang-tidy -p build/ci` against the `ci` preset's compile database (test sources included). Library scaffolds keep the **docs** job (master only — Doxygen + Graphviz, `--preset docs`, `build/docs/html` to GitHub Pages), the **coverage** job (develop only — `--preset coverage`, `gcovr` Cobertura XML to Codecov), and a **CD workflow** (`LIBRARY_TEMPLATE_cd.yml`) that watches `CMakeLists.txt` on master, gates on `--preset ci`, reads the first `VERSION <semver>` line (the `project()` call; fails loudly if none), tags `v<version>`, and merges master back into develop. Executables have both jobs and CD removed. CI is meaningful only once real sources are committed. The workflow is not verified with act, which cannot run the Windows leg.
+### Rust
 
-## new-haskell-project
+- `cargo init` generates the crate.
+- `Cargo.lock` is committed for binaries, applications, services, and workspace roots, and ignored for library crates ([0017](adr/0017-lockfiles-are-committed-except-for-library-crates.md)).
 
-Scaffolds a Haskell package by driving `cabal init --non-interactive --license=MIT` — cabal's own generator produces the `.cabal` manifest (version `0.1.0.0`, which the skill changes to `0.0.1` in the manifest and `CHANGELOG.md`; latest cabal spec, `-Wall` via a `common warnings` stanza), starter sources, test suite, `CHANGELOG.md`, and the MIT `LICENSE` (author and year from git config), so the skill bundles no source templates at all; only `templates/ci.yml`. Kinds: **library + executable** (default, `--libandexe --tests` — the testable-application layout with a thin `app/Main.hs` over a `src/` library), **executable** (`--exe`; cabal generates no test suite, and `cabal test all` reports "No tests to run" and exits 0), or **library** (`--lib --tests`). The package name must be cabal-valid (hyphen-separated alphanumeric segments, each with a letter; no underscores). An optional description becomes `--synopsis`. `.gitignore` comes from `npx gitignore haskell` plus `.vscode/`.
+### TypeScript
 
-Seeded commits: "New repo", ".gitignore", "MIT License" (cabal's), "README.md", "Added default Cabal package" (manifest, CHANGELOG, sources), "Added GitHub Actions CI workflow". The skill verifies locally with `cabal build all && cabal test all`. In partial-setup mode an existing `*.cabal` skips `cabal init`, and any generated-but-uncommitted files are still committed under the standard messages.
+- pnpm only ([0003](adr/0003-pnpm-only-for-node-scaffolds.md)). `common/` plus `library/`, `cli/`, or `app/` supply `package.json`, the ESLint and Prettier configuration, and a tested sample.
+- `library` and `cli` get `tsconfig.json` from `tsc --init`. `app` gets it from a template, because Vite needs settings `tsc --init` doesn't produce.
+- typescript-eslint lags new TypeScript majors. When it can't load, TypeScript is reinstalled within its declared peer range.
 
-CI is `ci.yml` only, for every kind — no `docs`, `coverage`, or CD. `build-and-test` runs on an `ubuntu-latest` + `windows-latest` matrix, pinning GHC to the scaffold-time compiler (`@GHC_VERSION@` ← `ghc --numeric-version`, because cabal pins `base ^>=` to it) with the latest cabal, and caches the cabal store keyed on OS + GHC + cabal versions + a `plan.json` hash, saved right after `--only-dependencies` so a broken project build doesn't lose the cache. Pull requests also get an Ormolu format check (`mode: check`) and HLint (`fail-on: warning`). The workflow is verified locally with [act](https://github.com/nektos/act) when available (the first run installs GHC in the container).
+### Tauri
 
-## new-julia-project
+- Three layers: `src-core` (all logic, no Tauri), `src-tauri` (a thin shell), and `src` (the frontend, where only `api.ts` touches Tauri). A sample "greet" flow with tests runs through all three.
+- The frontend builds before the Rust workspace everywhere, because the shell embeds `dist/` at compile time.
+- The matrix has one OS per platform the app ships on, because Tauri doesn't cross-compile.
+- `package.json` holds the released version; `tauri.conf.json` and both crates are bumped with it by hand.
 
-Scaffolds a Julia package by driving `PkgTemplates` non-interactively — it generates the folder, `Project.toml` (v0.0.1), git repo and first commit, `.gitignore` (from the `Git` plugin's `ignore` list: coverage/mem files, `docs/build/`, `docs/site/`, `.vscode/`), MIT `LICENSE` (author and year from git config), and `src/` + `test/` skeleton. The `Readme`, `GitHubActions`, `CompatHelper`, `TagBot`, and `Dependabot` plugins are disabled so the skill's own README and workflow are used and no bots manage pins. The skill then adds "Added default README.md" and "Added GitHub Actions CI workflow" commits. There is no kind input.
+### Any other language
 
-PkgTemplates refuses an existing path, so partial setup is a separate branch: an empty pre-existing folder is removed and regenerated; a folder with `Project.toml` skips generation and adds only what's missing (`git init` if needed, merged `.gitignore`, `LICENSE` via `npx license MIT` or the bundled `reference/mit-license.txt`); a non-empty folder without `Project.toml` stops and asks the user — the only non-autonomous path in the family.
-
-CI runs on `ubuntu-latest` only, with no OS matrix and no concurrency group: `build-and-test` uses `julia-buildpkg` + `julia-runtest` (`Pkg.test`) on Julia `version: '1'` with `julia-actions/cache`; pull requests also get a JuliaFormatter format check (fails listing unformatted files) and a JET `report_package` static lint. No `docs`, `coverage`, or CD. The workflow is verified locally with [act](https://github.com/nektos/act) when available.
-
-## new-rust-project
-
-Scaffolds a Rust crate via `cargo new` (or `cargo init` in place when the folder exists; generation is skipped entirely when `Cargo.toml` exists). There is no kind input — the crate is whatever `cargo` makes by default (a binary). `.gitignore` extends cargo's with `npx gitignore rust` plus `.vscode/`; those rules ignore `Cargo.lock`, which the skill says to keep for a library and delete for an executable.
-
-Seeded commits: "New repo", ".gitignore", "MIT License", "README.md", "Added default Cargo.toml", "Added GitHub Actions CI/CD workflows" (both workflows together). The only template token is `@CRATE_NAME@` in the docs redirect (crate name with `-` → `_`).
-
-CI (`CARGO_TERM_COLOR=always`) builds (`cargo build --workspace --all-targets`) and tests on an `ubuntu-latest` + `windows-latest` matrix with `Swatinem/rust-cache` keyed per OS; pull requests also get `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --all-features -- -D warnings`; a **docs** job (master only) builds `cargo doc --no-deps --workspace`, adds a redirect `index.html`, and deploys to GitHub Pages; a **coverage** job (develop only) uploads `cargo llvm-cov` lcov to Codecov. A separate **CD workflow** watches `Cargo.toml` on master and, after a build/test gate, reads the version with `cargo get` (`package.version`, falling back to `workspace.package.version` for virtual workspaces), tags `v<version>`, and merges master back into develop. All jobs ship by default (library tier); a binary-only crate should drop `docs` by hand. The CI workflow is verified locally with [act](https://github.com/nektos/act) when available.
-
-## new-typescript-project
-
-Scaffolds a strict TypeScript library-style project with **pnpm**. Beyond the common baseline (`pnpm dlx gitignore node` plus `dist/`, `docs/`, `.claude/`, `.vscode/`; `pnpm dlx license MIT`) it installs and configures the toolchain locally:
-
-- `package.json` from `pnpm init`, patched to `"type": "module"`, `main: dist/index.js`, `types: dist/index.d.ts`, and `build` (tsc) / `test` (vitest run) / `coverage` (V8, lcov) / `lint` / `format` / `format:check` / `docs` (TypeDoc on `src/index.ts`) scripts.
-- Dev dependencies: `typescript`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`, `prettier`, `vitest`, `@vitest/coverage-v8`, `typedoc` — unpinned, so they install at latest.
-- `tsconfig.json` generated by `tsc --init` with only the diverging flags (`outDir dist`, `rootDir src`, `noUnusedLocals`, `noUnusedParameters`), so it tracks the installed TypeScript's recommended defaults; then patched with the TypeScript API (`types: ['node']`, `include: ['src']`, `exclude: ['**/*.test.ts']`).
-- Bundled templates where no generator exists: ESLint flat config (`@eslint/js` recommended + typescript-eslint recommended, ignoring `dist/`, `docs/`, `coverage/`), `.prettierrc.json` (single quotes, semicolons, trailing commas, 132 columns), `.prettierignore`, and a sample `src/index.ts` (`greet`) with a passing Vitest test.
-
-The skill runs `pnpm format` once, then verifies `pnpm build && pnpm test && pnpm lint && pnpm format:check` before committing. Seeded commits: "New repo", ".gitignore", "MIT License", "README.md", "Added default package manifest", "Added TypeScript toolchain" (manifest + lockfile), "Added tsconfig, lint/format config, and sample source", "Added GitHub Actions CI/CD workflows".
-
-CI installs with `pnpm install --frozen-lockfile` on `node-version: lts/*` and builds and tests on an `ubuntu-latest` + `windows-latest` matrix; pull requests also get `pnpm lint` and `pnpm format:check`; a **docs** job (master only) deploys TypeDoc HTML from `docs/` to GitHub Pages; a **coverage** job (develop only) uploads `coverage/lcov.info` to Codecov. A separate **CD workflow** watches `package.json` on master, gates on build + test, tags `v<version>`, and merges master back into develop. The CI workflow is verified locally with [act](https://github.com/nektos/act) when available.
-
-## new-tauri-project
-
-Scaffolds a [Tauri](https://tauri.app/) 2 desktop application as three strictly separated layers: a cargo workspace (resolver 3, edition 2024) holding a UI-agnostic Rust compute-core crate (`src-core`, crate `<name>-core`, all logic and tests, no Tauri dependency) and a thin Tauri shell crate (`src-tauri`, crate `<name>`: window, commands, camelCase serde protocol, heavy work via `spawn_blocking`), plus a strict TypeScript frontend (`src`) built with Vite, tested with Vitest (jsdom), and managed with **pnpm** — where `api.ts` is the only module that touches `@tauri-apps/api` and tests mock the IPC boundary. A sample "greet" flow is wired through all three layers, with tests on each, so a new app can grow by imitation. Inputs are the kebab-case project name (tokens `@PROJECT_NAME@`, `@PROJECT_SNAKE@`, `@PROJECT_IDENT@`) and an optional bundle identifier (default `com.example.<name without hyphens>`).
-
-Tooling preference matches the sibling skills (`pnpm`, `cargo`, `pnpm tauri icon`, `pnpm dlx gitignore node` / `license`), falling back to bundled templates, with two deliberate deviations: `tsconfig.json` is template-sourced because a Vite app needs `moduleResolution: bundler` + `noEmit`, and the Rust `.gitignore` entries are hand-appended because `gitignore rust` ignores `Cargo.lock`. As an application, both `Cargo.lock` and `pnpm-lock.yaml` are committed, and `package.json` is `"private": true`. Crate requirements (`tauri`, `tauri-build`, `serde`, `serde_json`) are refreshed with `cargo add`; a new Tauri major means updating the `tauri.conf.json` `$schema` and fixing template drift. Icons are generated from a committed `app-icon.png`. If `typescript-eslint` does not yet support the installed TypeScript major, TypeScript is reinstalled within `typescript-eslint`'s declared peer range.
-
-Seeded commits: "New repo", ".gitignore", "MIT License", "README.md", "Added default package manifest", "Added TypeScript and Tauri toolchain", "Added tsconfig, lint/format config, and sample frontend", "Added Rust workspace: compute core and Tauri shell", "Added GitHub Actions CI/CD workflows". Partial-setup mode additionally preserves an existing workspace `Cargo.toml` (ensuring both `members`), existing crate directories, and existing icons.
-
-CI builds the frontend first (`tauri::generate_context!` embeds `dist/` at compile time), then builds and tests both stacks on an `ubuntu-latest` + `windows-latest` + `macos-latest` matrix — one leg per platform the app ships on, since Tauri does not cross-compile; Linux jobs install webkit2gtk and the other Tauri system libraries first. Pull requests also get `cargo fmt --check`, `cargo clippy -D warnings`, ESLint, and Prettier (after a frontend build, since clippy compiles the shell); a **coverage** job (develop only) uploads `cargo llvm-cov` and Vitest lcov to Codecov. No docs job — it's an application, not a library; lift one from the Rust or TypeScript template to add it. A separate **CD workflow** watches `package.json` on master, tags `v<version>` after a full both-stack build/test gate on `ubuntu-latest`, and merges master back into develop; `tauri.conf.json` and both `Cargo.toml` versions must be bumped by hand alongside `package.json`. The CI workflow is verified locally with [act](https://github.com/nektos/act) when available; a timeout on the heavy first run counts as skipped.
+`new-generic-project` runs the language's own generator if there is one. It has no workflows, because there is no template to base them on.

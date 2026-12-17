@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  build:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '@GHC_VERSION@'
+          cabal-version: 'latest'
+          cabal-update: true
+      - name: Build
+        run: cabal build all --enable-tests
+      - name: Test
+        run: cabal test all --test-show-details=direct
+
+  release:
+    name: Tag release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Read the version from the .cabal file
+        run: |
+          echo "VERSION=$(sed -nE 's/^version:[[:space:]]*([0-9]+(\.[0-9]+)*).*$/\1/Ip' *.cabal | head -1)" >> "$GITHUB_ENV"
+      - name: Tag and merge into develop
+        run: |
+          case "$VERSION" in
+            [0-9]*) ;;
+            *) echo "No version found" >&2; exit 1 ;;
+          esac
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "v$VERSION is already released"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "v$VERSION"
+          git checkout develop
+          git merge "v$VERSION" --no-ff -m "Merge master into develop after release v$VERSION"
+          # Both or neither, so a failed run can be rerun
+          git push --atomic origin "v$VERSION" develop
+
+  docs:
+    name: Build and deploy docs
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      pages: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '@GHC_VERSION@'
+          cabal-version: 'latest'
+          cabal-update: true
+      - name: Build documentation
+        run: |
+          cabal haddock --haddock-hyperlink-source --haddock-quickjump
+          INDEX=$(find dist-newstyle -path '*/doc/html/*/index.html' | head -1)
+          if [ -z "$INDEX" ]; then
+            echo "Haddock produced no index.html" >&2
+            exit 1
+          fi
+          cp -r "$(dirname "$INDEX")" _site
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

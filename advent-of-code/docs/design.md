@@ -71,25 +71,15 @@ Updating preserves accurate sections, changes only what changed, and deletes pro
 
 Two phases, one commit per step throughout; the seeded git history is intentional output.
 
-**Phase A — bootstrap** ([0003](adr/0003-scaffold-delegates-bootstrap-to-new-language-project-skills.md)). If a `new-<language>-project` skill exists, it is invoked via the Skill tool, never replicated by hand. The language's notes are passed in the Skill tool's `args`, since the bootstrap skill loads into the same context and its defaults would otherwise win:
-
-| Language | Skill | AoC-specific notes |
-| --- | --- | --- |
-| Rust | `new-rust-project` | Name = repo name; binary-only — skip `cd.yml`, drop `docs` and `coverage` CI jobs unless asked. |
-| C++ | `new-cpp-project` | Executable variant. |
-| TypeScript | `new-typescript-project` | Creates its own folder, pnpm only — invoke from the parent directory. |
-| Julia | `new-julia-project` | Package name must be a valid Julia identifier. |
-| Haskell | `new-haskell-project` | Default library + executable kind; days become further executables. |
-
-Other languages bootstrap inline following the shared [scaffolder conventions](../../new-project/docs/design.md): empty "New repo" commit, `.gitignore`, MIT license, title-only `README.md`, build config — one commit each. No CI unless the user asks.
+**Phase A — bootstrap** ([0003](adr/0003-scaffold-delegates-bootstrap-to-new-language-project-skills.md), [0007](adr/0007-scaffolders-own-development-setup.md)). The language's scaffolder is invoked via the Skill tool, never replicated by hand: `new-cpp-project`, `new-haskell-project`, `new-julia-project`, `new-rust-project`, `new-typescript-project`, or `new-generic-project` for any other language. Every scaffolder gets the same requirement in the Skill tool's `args`: project name `advent-of-code-<year>`, the language, "an application with release `off`". The scaffolder maps that to its own kind and package naming; this skill carries no per-language bootstrap notes.
 
 **Phase B — AoC layer**:
 
 1. Research the community's prevailing AoC layout for the language (WebSearch/WebFetch: well-starred repos and templates, dominant tooling such as `cargo-aoc`), adopt it subject to the contract and the bootstrap's toolchain/CI, and restructure the single-target bootstrap into library + per-day entry points ([0004](adr/0004-aoc-layout-researched-from-community-practice.md)). Where community practice conflicts with the contract, the contract wins and the deviation is recorded.
-2. Rewrite `README.md` (the one sanctioned overwrite): year title, description, and a `## Day 1` answer table.
+2. Rewrite `README.md` (the one sanctioned overwrite, keeping the scaffolder's badge lines): year title, description, and a `## Day 1` answer table.
 3. Common library.
 4. Day 1 via the stub operation.
-5. CI fix-up so any bootstrap-installed workflow passes on the multi-target layout.
+5. CI check: any workflow the scaffolder installed must still cover and pass on the multi-target layout; it is adjusted only as far as the restructure requires.
 6. `CLAUDE.md` via init, recording bootstrap provenance and the layout's sources and rationale (deferred to this step so research results are carried into it).
 
 Success criterion: `run day 1 part 1` builds, runs, and prints the banner.
@@ -122,5 +112,5 @@ Runs a day and compares output with the README answer table. The table holds **r
 
 ## Dependencies
 
-- **`new-project` family** — runtime dependency for scaffold Phase A. A scaffolder change can change this skill's output; adding a scaffolder means adding a row to the Phase A table and naming it in the `description`. If a scaffolder is not installed, scaffold falls back to the inline bootstrap (no templates, no CI).
+- **`new-project` family** — runtime dependency for scaffold Phase A. A scaffolder change can change this skill's output; adding a scaffolder means adding a row to the Phase A table and naming it in the `description`. Each scaffolder must accept the "application, release `off`" requirement. They also need `new-project-tools` installed. There is no inline fallback: `new-generic-project` covers languages without a dedicated scaffolder.
 - **Web access** — required by scaffold Phase B step 1's layout research.

@@ -12,14 +12,16 @@ Design: [advent-of-code/docs/design.md](advent-of-code/docs/design.md)
 
 Design: [new-project/docs/design.md](new-project/docs/design.md)
 
-Each scaffolds a new project: a git repo with one commit per setup step, a `.gitignore`, an MIT license, a README, the language's build configuration, a skeleton source layout, and GitHub Actions CI.
+Each scaffolds a new project, or finishes a partially set-up one: a git repo with one commit per setup step, a `.gitignore`, an MIT license, a README, the language's build configuration, starter sources, and GitHub Actions CI and release workflows.
 
 - **new-cpp-project** — C++ CMake executable or library.
-- **new-haskell-project** — Haskell package via `cabal init`.
+- **new-generic-project** — any other language; no workflows.
+- **new-haskell-project** — Haskell executable, library, or both, via `cabal init`.
 - **new-julia-project** — Julia package via `PkgTemplates`.
-- **new-rust-project** — Rust crate via `cargo`.
-- **new-typescript-project** — strict TypeScript project with pnpm.
+- **new-rust-project** — Rust binary or library crate via `cargo`.
+- **new-typescript-project** — strict TypeScript library, Node CLI app, or Vite web app with pnpm.
 - **new-tauri-project** — Tauri desktop app: Rust core, Tauri shell, TypeScript frontend.
+- **new-project-tools** — the script the others call. Install it with any of them.
 
 ## project-management
 

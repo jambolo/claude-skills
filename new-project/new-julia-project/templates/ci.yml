@@ -8,15 +8,19 @@ on:
       - 'release/**'
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
 
@@ -24,11 +28,11 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Format check (JuliaFormatter)
         run: |
           julia -e 'using Pkg; Pkg.add("JuliaFormatter")'
@@ -36,4 +40,26 @@ jobs:
       - name: Lint (JET)
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.add("JET")'
-          julia --project=. -e 'using JET, TOML; name = TOML.parsefile("Project.toml")["name"]; rep = report_package(name); rs = JET.get_reports(rep); foreach(show, rs); isempty(rs) || exit(1)'
+          julia --project=. -e 'using JET, TOML; name = Symbol(TOML.parsefile("Project.toml")["name"]); @eval using $name; rep = report_package(@eval $name); rs = JET.get_reports(rep); foreach(show, rs); isempty(rs) || exit(1)'
+
+  coverage:
+    name: Coverage
+    if: github.ref == 'refs/heads/develop'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+      - uses: julia-actions/julia-processcoverage@v1
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

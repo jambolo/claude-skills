@@ -9,7 +9,7 @@ on:
   pull_request:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -25,7 +25,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Configure, build, verify headers, test
         run: cmake --workflow --preset ci
 
@@ -33,41 +33,13 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Format check
         run: git ls-files '*.cpp' '*.h' | xargs -r clang-format --dry-run --Werror
       - name: Configure (compile database, tests included)
         run: cmake --preset ci
       - name: Lint
-        run: git ls-files '*.cpp' | xargs -r clang-tidy -p build/ci
-
-  docs:
-    name: Build and deploy docs
-    if: github.ref == 'refs/heads/master'
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-      pages: write
-      contents: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v6
-      - name: Install Doxygen
-        run: sudo apt-get update && sudo apt-get install -y doxygen graphviz
-      - name: Build documentation
-        run: cmake --workflow --preset docs
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: build/docs/html
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+        run: git ls-files '*.cpp' | xargs -r clang-tidy -p build/ci --warnings-as-errors='*'
 
   coverage:
     name: Coverage
@@ -75,7 +47,7 @@ jobs:
     needs: build-and-test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Install gcovr
         run: pipx install gcovr
       - name: Build and test with coverage

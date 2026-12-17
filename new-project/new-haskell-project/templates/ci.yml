@@ -9,17 +9,13 @@ on:
   pull_request:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
-    name: Build & Test / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
+    name: Build & Test
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: haskell-actions/setup@v2
@@ -61,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Format check (Ormolu)
-        uses: haskell-actions/run-ormolu@v19
+        uses: haskell-actions/run-ormolu@v21
         with:
           mode: check
       - name: Set up HLint
@@ -71,3 +67,30 @@ jobs:
         with:
           path: .
           fail-on: warning
+
+  coverage:
+    name: Coverage
+    if: github.ref == 'refs/heads/develop'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: haskell-actions/setup@v2
+        with:
+          ghc-version: '@GHC_VERSION@'
+          cabal-version: 'latest'
+          cabal-update: true
+      - name: Test with coverage
+        run: cabal test all --enable-coverage
+      - name: Generate coverage report
+        uses: 8c6794b6/hpc-codecov-action@v4
+        with:
+          target: cabal:@TEST_SUITE@
+          excludes: Main
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: codecov.json
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}

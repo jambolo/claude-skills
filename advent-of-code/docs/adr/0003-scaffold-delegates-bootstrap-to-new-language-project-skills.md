@@ -24,6 +24,8 @@ The family `CLAUDE.md` (e757c21) restates this as the family's defining trait, a
 
 ## Consequences
 
+- Amended by [0007](0007-scaffolders-own-development-setup.md): the per-language notes and the inline fallback are gone; scaffolders take one shared requirement.
+
 - `advent-of-code` has a runtime dependency on the `new-project` family being installed; a missing scaffolder silently degrades to the inline fallback (no CI, no templates).
 - The per-language table must be extended when a scaffolder is added (ba697a6 precedent) and revisited when a scaffolder's options change — a cross-family coupling, and the reason the `description` names each scaffolder.
 - Per-step commit discipline ("the seeded git history is intentional output") is inherited from the scaffolders and carried through Phase B, so a scaffolded AoC repo has one commit per artifact.

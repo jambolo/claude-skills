@@ -1,254 +1,74 @@
 ---
 name: new-rust-project
-version: 1.1.0
-description: Scaffold a new Rust project with cargo — creates the directory via cargo new, then adds a comprehensive .gitignore, MIT license, README, CI/CD GitHub Actions workflows, and seeded git commits. Also finishes a partially set-up Rust project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new Rust or cargo project, or to complete/fill in the setup of an existing one.
+version: 2.0.0
+description: Scaffold a new Rust project with cargo — a binary (default) or library crate — with seeded git commits, .gitignore, MIT license, README, GitHub Actions CI, and a release workflow (libraries also publish cargo doc to GitHub Pages). Also finishes a partially set-up Rust project, adding only what's missing. Use when the user asks to start/create/initialize/bootstrap a new Rust or cargo project, or to complete/fill in the setup of an existing one. For a Rust desktop app with a UI use new-tauri-project.
 ---
 
-# New Rust project (cargo)
-
-Create a fresh Rust project with `cargo new`, then layer on a comprehensive
-`.gitignore`, MIT license, README, GitHub Actions CI/CD workflows, and per-step
-git commits.
+# New Rust project
 
 ## Inputs
 
-- **project name** (required) — directory + crate name.
+- **project name** (required) — directory and crate name.
+- **kind** — `bin` (default; also for an "application") or `lib`.
+- **release** — `on` (default) or `off`. `on` adds `release.yml`, which tags each new version on `master` and, for `lib`, publishes `cargo doc` to GitHub Pages. `off` adds only CI: pass `--no-release` in the workflows step.
 
-## Tool preference
+With an existing `Cargo.toml`, read the kind from it: `lib` only if the package has a library target, no binary target, and is not a workspace root.
 
-Prefer language-native tooling (`cargo`) for anything it can generate; use npx
-generators (`npx gitignore`, `npx license`) where cargo has no equivalent; fall
-back to hand-written content or bundled reference files only when neither is
-available.
+## Rules
 
-## Partially set-up projects
+`$S` is the shared script and `$T` is this skill's templates. Set both in every shell call:
 
-This skill also finishes a project that is already partially set up. Every step
-is idempotent — before running a step, check whether its output already exists:
+```bash
+S="${CLAUDE_SKILL_DIR}/../new-project-tools/scripts/scaffold.sh"
+T="${CLAUDE_SKILL_DIR}/templates"
+```
 
-- If `Cargo.toml` already exists, skip cargo generation entirely (`cargo new` /
-  `cargo init`) and continue with the remaining steps.
-- If the repo already has commits, skip the "New repo" empty commit.
-- An artifact that already exists (LICENSE, README, a workflow file) is kept
-  as-is, not overwritten; skip that step and its commit.
-- `.gitignore` is merged, not replaced: append only the missing entries
-  (including `.vscode/`).
-- Only commit a step that actually changed something, keeping the same commit
-  messages.
-- The initial version `0.0.1` is set only on a `Cargo.toml` this run
-  generates; an existing manifest's version is kept.
-- If a `develop` branch already exists, skip the final branch step. If the
-  repo has no `master` branch (an existing repo on another default branch),
-  rename nothing — skip creating `develop` and report it.
+If `$S` does not exist, stop and ask the user to install the `new-project-tools` skill.
+
+- The script keeps every existing file and commits only what changed, so the same steps finish a partially set-up project.
+- Make each commit with `$S commit`, exactly as shown. Add no `Co-Authored-By:` or other trailer, even if the session's commit guidance asks for one.
+- If the script warns about files that were uncommitted before this run, leave the user's own work out of every commit.
+- Act on every other `WARN` and `ERROR` line the script prints.
 
 ## Steps
 
-**Commit messages are exactly the messages given below.** Never append a
-`Co-Authored-By:` trailer (or any other attribution line), even if the
-environment's default commit guidance says to.
+Requires `git`, `curl`, and `cargo`. Start in the directory that will hold the project folder.
 
-Run these from the directory where the new project folder should live. Requires
-`cargo` and `git` on PATH.
-
-1. Create and enter the project:
+1. Base files. `Cargo.lock` is committed for everything that is built and run — binaries, applications, services, and workspace roots — so every build resolves the same dependency versions. It is ignored only for a library crate.
 
    ```bash
-   cargo new <project name>
-   cd <project name>
+   bash "$S" base <name> --gitignore Rust --track Cargo.lock    # bin
+   bash "$S" base <name> --gitignore Rust --ignore Cargo.lock   # lib
    ```
 
-   If the folder already exists, `cargo new` refuses to run — use it in place
-   instead (`cargo init` names the crate after the directory and still runs
-   `git init` when needed):
+2. Crate. If `Cargo.toml` exists, skip `cargo init` and `sed`, which keeps its version.
 
    ```bash
-   cd <project name>
-   cargo init
+   cd <name>
+   cargo init --vcs none        # lib: add --lib
+   sed -i.bak 's/^version = "0.1.0"/version = "0.0.1"/' Cargo.toml && rm Cargo.toml.bak
+   cargo build --all-targets && cargo test
+   bash "$S" commit "Added default Cargo.toml" Cargo.toml Cargo.lock src
    ```
 
-2. Seed an empty commit on `master` (cargo already ran `git init`, but with
-   the local default branch name, so point the unborn branch at `master`
-   first):
+   For `lib`, the script reports `Cargo.lock` as ignored.
+
+3. Workflows. `CRATE_NAME` is the crate name with `-` replaced by `_`.
 
    ```bash
-   git symbolic-ref HEAD refs/heads/master
-   git commit --allow-empty -m "New repo"
+   bash "$S" workflows "$T" --drop docs                         # bin
+   bash "$S" workflows "$T" --set CRATE_NAME=<crate_name>       # lib
    ```
 
-3. `.gitignore` — cargo already seeded a minimal one; extend it with the
-   community Rust rules plus the editor dir (`npx gitignore` appends to an
-   existing file, so nothing is lost):
+4. Finish.
 
    ```bash
-   npx gitignore rust
-   echo ".vscode/" >> .gitignore
+   bash "$S" act
+   bash "$S" finish
    ```
 
-   The Rust rules ignore `Cargo.lock` with a comment explaining the choice —
-   keep the entry for a library, delete it for an executable. If npx is
-   unavailable, append these entries by hand instead:
+   `act` runs the CI jobs locally when `act` and Docker are available and says so when they aren't. `finish` creates `develop` from `master` and prints the facts to report.
 
-   ```text
-   debug/
-   target/
+Report the kind and everything `act` and `finish` printed, including each `TODO`.
 
-   # Remove Cargo.lock from gitignore if creating an executable, leave it for libraries
-   # More information here https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html
-   Cargo.lock
-
-   # These are backup files generated by rustfmt
-   **/*.rs.bk
-
-   # MSVC Windows builds of rustc generate these, which store debugging information
-   *.pdb
-
-   .vscode/
-   ```
-
-   Then: `git add .gitignore && git commit -m "Added .gitignore"`
-
-4. MIT license — generate it (`npx license MIT` writes `LICENSE`, filling the
-   year and the author from git config):
-
-   ```bash
-   npx license MIT
-   ```
-
-   Verify the copyright line reads `Copyright (c) <current year> <git config
-   user.name>` and fix it up if not. If npx is unavailable, fall back to
-   `reference/mit-license.txt` (this skill dir), replacing `<YEAR>` with the
-   current year followed by the author from `git config user.name`. Then:
-   `git add LICENSE && git commit -m "Added MIT License"`
-
-5. README: `echo "# <project name>" > README.md`, then
-   `git add README.md && git commit -m "Added default README.md"`
-
-6. Set the initial version — in `Cargo.toml` change `version = "0.1.0"` (cargo's
-   default) to `version = "0.0.1"` — then commit the cargo manifest:
-   `git add Cargo.toml && git commit -m "Added default Cargo.toml"`
-
-7. CI workflow — copy `templates/ci.yml` (this skill dir) to
-   `.github/workflows/ci.yml`. Replace `@CRATE_NAME@` (in the docs job's redirect
-   index) with the crate name — the `name` from `Cargo.toml`, which is the
-   project name with `-` kept as written (`cargo doc` outputs to
-   `target/doc/<crate_with_underscores>/`; if the crate name contains `-`,
-   substitute underscores, e.g. `my-lib` → `my_lib`).
-
-   The template `uses:` pins are a current-as-of-authoring baseline and may
-   have gone stale. Before committing, resolve the **latest stable major
-   version** of each versioned action and update its `uses:`:
-
-   - `actions/checkout`
-   - `Swatinem/rust-cache`
-   - `actions/configure-pages`
-   - `actions/upload-pages-artifact`
-   - `actions/deploy-pages`
-   - `codecov/codecov-action`
-
-   Leave `dtolnay/rust-toolchain@stable` and
-   `taiki-e/install-action@cargo-llvm-cov` as-is — they are pinned to a channel /
-   tool name, not a version tag.
-
-   Resolve with `git ls-remote` (no `gh`, no auth):
-
-   ```bash
-   git ls-remote --tags --refs https://github.com/actions/checkout 'v*'
-   ```
-
-   Take the highest stable semver (ignore tags containing `-`), pin to its major
-   — `v6.1.0` → `actions/checkout@v6`. If `git ls-remote` is unavailable, read
-   the resolved tag from `https://github.com/<owner>/<repo>/releases/latest`.
-
-   Don't commit yet — the CD workflow (step 8) is committed together with it.
-
-8. CD workflow (release automation) — copy `templates/cd.yml` (this skill dir)
-   to `.github/workflows/cd.yml`. No placeholder to replace. Its versioned
-   actions (`actions/checkout`, `Swatinem/rust-cache`) are the same ones
-   resolved in step 7 — reuse those pins; `dtolnay/rust-toolchain@stable` stays
-   as-is. Commit both workflows together:
-   `git add --all && git commit -m "Added GitHub Actions CI/CD workflows"`.
-
-9. Branches — the scaffold has two: `master` (all the commits above) and
-   `develop`. Once every step above is done, branch `develop` from `master`:
-
-   ```bash
-   git branch develop master
-   ```
-
-## CI behavior (encoded in the template)
-
-- **Triggers**: push to `master`, `develop`, `release/**`; and all pull requests.
-- **Concurrency**: in-progress runs for the same ref are cancelled on new pushes
-  to a pull request (`cancel-in-progress` only for PR events).
-- **`build-and-test`** job: every trigger — `cargo build --all-targets` +
-  `cargo test`, across an **OS matrix** (`ubuntu-latest`, `windows-latest`,
-  `fail-fast: false`, per-OS cache key).
-- **`lint-and-format`** job: gated by `if: github.event_name == 'pull_request'`,
-  so `cargo fmt --check` and `cargo clippy -D warnings` run **only on pull
-  requests**.
-- **`docs`** job: gated by `if: github.ref == 'refs/heads/master'` and
-  `needs: build-and-test`, so it runs **only on master after build/test pass**.
-  Builds `cargo doc` and deploys it to GitHub Pages. Requires Pages enabled for
-  the repo (Settings → Pages → Source: GitHub Actions).
-- **`coverage`** job: gated by `if: github.ref == 'refs/heads/develop'` and
-  `needs: build-and-test`, so it runs **only on develop**. Generates lcov via
-  `cargo llvm-cov` and uploads to Codecov. Requires a `CODECOV_TOKEN` repo
-  secret (Settings → Secrets and variables → Actions).
-
-## CD behavior (encoded in the template)
-
-`cd.yml` is the release-automation workflow. Triggers on push to `master` that
-touches `Cargo.toml`.
-
-- **`build`** job: `cargo build --all-targets` + `cargo test` gate — never tag a
-  broken master.
-- **`release`** job (`needs: build`, `permissions: contents: write`): reads the
-  version from `Cargo.toml` via `cargo get` (`package.version`, falling back to
-  `workspace.package.version` for a virtual workspace), and **if that tag
-  doesn't already exist**, creates + pushes `v<version>`, then merges `master`
-  into `develop`
-  (`--no-ff`). Idempotent — re-running on an unchanged version is a no-op.
-
-## Adjust per project
-
-The templates are a strict baseline; toggle these per project:
-
-- **`docs` job** (`ci.yml`) — on by default: builds `cargo doc` and deploys to
-  GitHub Pages on `master`. Remove the entire `docs` job for a binary-only crate
-  or any repo with no Pages setup. Requires Pages enabled (Settings → Pages →
-  Source: GitHub Actions); without it the job fails.
-- **submodules** — off by default. If the repo has a `.gitmodules`, add
-  `with: submodules: true` under each `actions/checkout` step that needs the
-  submodule contents (at minimum `build-and-test` in `ci.yml`). Use `recursive`
-  for nested submodules. Private submodules also need a PAT in `token:` — the
-  default `GITHUB_TOKEN` cannot clone other private repos.
-
-## Verify the workflow with act
-
-Run the CI workflow locally in Docker with [act](https://github.com/nektos/act)
-before pushing — when the tooling is present. First check for it:
-
-```bash
-command -v act && docker info >/dev/null 2>&1
-```
-
-If `act` is not on PATH or Docker is not running, **skip this whole section** —
-it is optional validation, not a failure; state in the final report that act
-verification was skipped and why. Otherwise, from the project root:
-
-1. `act -l` — list the jobs act resolves.
-2. `act push` — only `build-and-test` runs; `lint-and-format` is skipped by the
-   PR gate.
-3. `act pull_request` — both jobs run.
-
-The medium image (`catthehacker/ubuntu:act-latest`) is sufficient; pin it
-non-interactively with `-P ubuntu-latest=catthehacker/ubuntu:act-latest`.
-Confirm step 2 skips lint/format and step 3 includes them. Caveats: act runs
-Linux containers, so the `windows-latest` matrix leg can't execute (expect only
-the `ubuntu-latest` leg); the `docs` job (real GitHub Pages) and `coverage` job
-(Codecov, develop-only) can't run under act. Scope act to the runnable jobs with
-`act push -j build-and-test` and `act pull_request -j lint-and-format`.
-
-Report the created project path, the branches created, any steps skipped because the project was
-already partially set up, and the act results (or that act verification was
-skipped and why).
+To change a scaffold later (Pages, submodules, secrets), see "Adjusting a scaffold" in `${CLAUDE_SKILL_DIR}/../new-project-tools/SKILL.md`.
