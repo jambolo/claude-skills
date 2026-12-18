@@ -5,6 +5,8 @@ set -uo pipefail
 S="$(cd "$(dirname "$0")" && pwd)/scaffold.sh"
 FAMILY="$(cd "$(dirname "$0")/../.." && pwd)"
 TMP="$(mktemp -d)"
+# Native Windows programs (curl, git) need a Windows path, not an MSYS one.
+if command -v cygpath > /dev/null 2>&1; then TMP="$(cygpath -m "$TMP")"; fi
 trap 'rm -rf "$TMP"' EXIT
 passed=0; failed=0
 

@@ -1,17 +1,17 @@
 ---
 name: new-project-tools
-version: 1.0.0
-description: Shared script, license text, and self-test behind the new-*-project scaffolding skills, which call it by path, so install it next to them. Not a scaffolder itself; to create a project use the new-<language>-project skill.
+version: 1.1.0
+description: Shared script (a bash port and a PowerShell port), license text, and self-tests behind the new-*-project scaffolding skills, which call it by path, so install it next to them. Not a scaffolder itself; to create a project use the new-<language>-project skill.
 disable-model-invocation: true
 ---
 
 # New-project tools
 
-`scripts/scaffold.sh` does everything the `new-*-project` skills have in common. They call it at `${CLAUDE_SKILL_DIR}/../new-project-tools/scripts/scaffold.sh`, so this folder must sit next to theirs.
+The script does everything the `new-*-project` skills have in common. It ships as two ports, `scripts/scaffold.sh` for bash and `scripts/Scaffold.ps1` for PowerShell (Windows PowerShell 5.1 and PowerShell 7), with the same commands, options, and output. The skills call it at `${CLAUDE_SKILL_DIR}/../new-project-tools/scripts/`, so this folder must sit next to theirs.
 
 ## Commands
 
-Run as `bash scaffold.sh <command>`. `base` and `render` create; everything after `base` runs from the project root.
+Run as `bash scaffold.sh <command>` in bash or `& Scaffold.ps1 <command>` in PowerShell, whichever shell you are in; neither port starts the other shell. The bash port needs `git` and `curl`, the PowerShell port only `git`. `base` and `render` create; everything after `base` runs from the project root.
 
 | Command | Does |
 | --- | --- |
@@ -28,7 +28,7 @@ An existing file is never overwritten; `.gitignore` only gains missing rules and
 
 Each output line starts with a keyword: `COMMIT`, `CREATED`, `PIN`, `BRANCH`, `ACT`, `PATH`, `LOG`; `KEPT`, `UNCHANGED`, `SKIPPED` (nothing to do); `UNCOMMITTED`; `WARN` (continue, but act on it); `ERROR` and `USAGE` (stopped); `TODO` (for the user). Exit status is 0, 1 for a failure, or 2 for wrong usage.
 
-`scripts/selftest.sh` tests the script and the shared release step offline. It must report 0 failed.
+`scripts/selftest.sh` tests the bash port and the shared release step offline; `scripts/Selftest.ps1` tests the PowerShell port. Each must report 0 failed.
 
 ## Adjusting a scaffold
 

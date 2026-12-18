@@ -19,7 +19,7 @@ Most of each `SKILL.md` was the same prose: creating the repo, merging `.gitigno
 - The seven skills went from 99 KB to 30 KB, and a scaffold takes a few commands instead of dozens.
 - The deterministic parts have an offline self-test.
 - `new-project-tools` must be installed next to the scaffolders, which stop if it is missing. `skill-version-check` installs it with them.
-- The scaffolders need bash and `curl`.
+- The scaffolders needed bash and `curl`. Since 2026-12-18 a PowerShell port removes that requirement on Windows ([0018](0018-the-shared-script-ships-as-bash-and-powershell-ports.md)).
 
 ## Alternatives considered
 

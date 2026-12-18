@@ -39,7 +39,7 @@ jobs:
       - name: Configure (compile database, tests included)
         run: cmake --preset ci
       - name: Lint
-        run: git ls-files '*.cpp' | xargs -r clang-tidy -p build/ci --warnings-as-errors='*'
+        run: git ls-files '*.cpp' | xargs -r clang-tidy -p out/ci --warnings-as-errors='*'
 
   coverage:
     name: Coverage
@@ -53,7 +53,7 @@ jobs:
       - name: Build and test with coverage
         run: cmake --workflow --preset coverage
       - name: Generate coverage report
-        run: gcovr -r . --xml -o coverage.xml --exclude 'build/' --exclude 'test/'
+        run: gcovr -r . --xml -o coverage.xml --exclude 'out/' --exclude 'test/'
       - name: Upload to Codecov
         uses: codecov/codecov-action@v7
         with:

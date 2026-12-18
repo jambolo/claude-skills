@@ -10,11 +10,11 @@ A `SKILL.md` lists inputs and a short sequence of commands. The work is in three
 
 | Part | Holds |
 | --- | --- |
-| `new-project-tools/scripts/scaffold.sh` | Everything common: repo, `.gitignore`, license, README, commits, rendering, version pins, workflows, branches, final report ([0016](adr/0016-shared-mechanics-are-one-script.md)) |
+| `new-project-tools/scripts/scaffold.sh` and `Scaffold.ps1` | Everything common: repo, `.gitignore`, license, README, commits, rendering, version pins, workflows, branches, final report ([0016](adr/0016-shared-mechanics-are-one-script.md)), as a bash port and a PowerShell port that behave the same ([0018](adr/0018-the-shared-script-ships-as-bash-and-powershell-ports.md)) |
 | The skill's `templates/` | `ci.yml`, `release.yml`, and one folder per kind or layer, copied as a tree |
 | The language's own generator | The manifest and starter sources, where a good generator exists ([0004](adr/0004-generator-preference-order.md)) |
 
-The scaffolders find the script by relative path, so `new-project-tools` must be installed next to them. They stop if it is missing.
+The scaffolders find the script by relative path, so `new-project-tools` must be installed next to them. They stop if it is missing. Each step in a `SKILL.md` is written for both shells, and a run stays in the shell it started in.
 
 ## What every scaffold has
 

@@ -1,6 +1,6 @@
 {
   "manifestVersion": 2,
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "skillInstallRoot": "~/.claude/skills",
   "agentInstallRoot": "~/.claude/agents",
   "entries": [
@@ -13,56 +13,56 @@
     },
     {
       "name": "new-cpp-project",
-      "version": "3.0.0",
+      "version": "3.2.0",
       "kind": "skill",
       "path": "new-project/new-cpp-project",
       "family": "new-project"
     },
     {
       "name": "new-generic-project",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "kind": "skill",
       "path": "new-project/new-generic-project",
       "family": "new-project"
     },
     {
       "name": "new-haskell-project",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "kind": "skill",
       "path": "new-project/new-haskell-project",
       "family": "new-project"
     },
     {
       "name": "new-julia-project",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "kind": "skill",
       "path": "new-project/new-julia-project",
       "family": "new-project"
     },
     {
       "name": "new-project-tools",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "kind": "skill",
       "path": "new-project/new-project-tools",
       "family": "new-project"
     },
     {
       "name": "new-rust-project",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "kind": "skill",
       "path": "new-project/new-rust-project",
       "family": "new-project"
     },
     {
       "name": "new-tauri-project",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "kind": "skill",
       "path": "new-project/new-tauri-project",
       "family": "new-project"
     },
     {
       "name": "new-typescript-project",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "kind": "skill",
       "path": "new-project/new-typescript-project",
       "family": "new-project"

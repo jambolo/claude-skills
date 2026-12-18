@@ -19,5 +19,6 @@ Each record states a decision that still holds and why. When a decision changes,
 | [0014](0014-shared-release-input-and-application-requests.md) | Callers state requirements; scaffolders map them to a kind | 2026-12-17 |
 | [0016](0016-shared-mechanics-are-one-script.md) | Shared mechanics are one script in a sibling skill | 2026-12-17 |
 | [0017](0017-lockfiles-are-committed-except-for-library-crates.md) | Lockfiles are committed, except for Rust library crates | 2026-12-17 |
+| [0018](0018-the-shared-script-ships-as-bash-and-powershell-ports.md) | The shared script ships as a bash port and a PowerShell port | 2026-12-18 |
 
 0013 and 0015 were merged into 0001 and 0007 on 2026-12-17.
